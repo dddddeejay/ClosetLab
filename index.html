@@ -1599,27 +1599,10 @@
         const res = await fetch(`${cfg.url}/rest/v1/closet_sync?id=eq.${encodeURIComponent(cfg.closetId)}&select=data`, {
           headers
         });
-        if (!res.ok) throw new Error(`HTTP ${res.status}`);
-        updateCloudBadge('Synced ↑', true);
-        showToast('Wardrobe pushed to cloud!');
-      } catch (err) {
-        updateCloudBadge('Push Failed', false);
-        showToast(`Cloud push failed: ${err.message}`);
-      }
-    }
-
-    async function pullFromCloud() {
-      const cfg = saveCloudConfig();
-      if (!cfg) return;
-      updateCloudBadge('Pulling...', false);
-      try {
-        const res = await fetch(`${cfg.url}/rest/v1/closet_sync?id=eq.${encodeURIComponent(cfg.closetId)}&select=data`, {
-          headers: {
-            'apikey': cfg.key,
-            'Authorization': `Bearer ${cfg.key}`
-          }
-        });
-        if (!res.ok) throw new Error(`HTTP ${res.status}`);
+        if (!res.ok) {
+          const errText = await res.text().catch(() => '');
+          throw new Error(`HTTP ${res.status}${errText ? ': ' + errText.slice(0, 80) : ''}`);
+        }
         const rows = await res.json();
         if (!Array.isArray(rows) || !rows.length || !rows[0].data) {
           updateCloudBadge('No Cloud Data', false);
