@@ -1,0 +1,2957 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
+  <meta name="apple-mobile-web-app-capable" content="yes" />
+  <meta name="mobile-web-app-capable" content="yes" />
+  <meta name="apple-mobile-web-app-status-bar-style" content="default" />
+  <meta name="apple-mobile-web-app-title" content="ClosetLab" />
+  <meta name="theme-color" content="#F8F8F6" />
+  <!-- Home Screen & Favicon using ClosetLab Hanger Logo -->
+  <link rel="icon" type="image/svg+xml" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 180 180'%3E%3Crect width='180' height='180' rx='40' fill='%231E1E1D'/%3E%3Cg fill='none' stroke='%23FFFFFF' stroke-width='9' stroke-linecap='round' stroke-linejoin='round' transform='translate(30 30) scale(5)'%3E%3Cpath d='M12 6a2 2 0 1 0-2-2'/%3E%3Cpath d='M12 6v2l8 5a2 2 0 0 1-1 3.7H5a2 2 0 0 1-1-3.7l8-5'/%3E%3C/g%3E%3C/svg%3E" />
+  <link rel="apple-touch-icon" sizes="180x180" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 180 180'%3E%3Crect width='180' height='180' rx='40' fill='%231E1E1D'/%3E%3Cg fill='none' stroke='%23FFFFFF' stroke-width='9' stroke-linecap='round' stroke-linejoin='round' transform='translate(30 30) scale(5)'%3E%3Cpath d='M12 6a2 2 0 1 0-2-2'/%3E%3Cpath d='M12 6v2l8 5a2 2 0 0 1-1 3.7H5a2 2 0 0 1-1-3.7l8-5'/%3E%3C/g%3E%3C/svg%3E" />
+  <title>ClosetLab — Personal Digital Wardrobe</title>
+  <!-- Load Tailwind CSS -->
+  <script src="https://cdn.tailwindcss.com"></script>
+  <!-- Load Supabase JS Client for Auth + RLS -->
+  <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+  <!-- Google Font: Inter -->
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700&display=swap" rel="stylesheet" />
+  <script>
+    tailwind.config = {
+      theme: {
+        extend: {
+          fontFamily: {
+            sans: ['Inter', 'sans-serif'],
+          },
+          colors: {
+            canvas: '#F8F8F6',
+            surface: '#FFFFFF',
+            ink: '#1E1E1D',
+            muted: '#6E6E6A',
+            borderSubtle: '#E6E6E0',
+            warm: '#B68A52',
+            warmSoft: '#F6F0E6',
+          }
+        }
+      }
+    };
+  </script>
+  <style>
+    /* iPhone 15 safe-area & standalone touch optimizations */
+    html, body {
+      background-color: #F8F8F6;
+      -webkit-tap-highlight-color: transparent;
+      overscroll-behavior-y: none;
+    }
+    .safe-top {
+      padding-top: env(safe-area-inset-top);
+    }
+    .safe-bottom {
+      padding-bottom: max(1.25rem, env(safe-area-inset-bottom));
+    }
+    /* Prevent iOS Safari auto-zoom on inputs */
+    @media (max-width: 640px) {
+      input, select, textarea {
+        font-size: 16px !important;
+      }
+    }
+    /* Splash screen fade-out */
+    #app-splash {
+      transition: opacity 0.35s ease, visibility 0.35s ease;
+    }
+    #app-splash.splash-hide {
+      opacity: 0;
+      visibility: hidden;
+      pointer-events: none;
+    }
+    @keyframes hangerFloat {
+      0%, 100% { transform: translateY(0); }
+      50% { transform: translateY(-5px); }
+    }
+    .hanger-float {
+      animation: hangerFloat 1.8s ease-in-out infinite;
+    }
+    ::-webkit-scrollbar { width: 6px; height: 6px; }
+    ::-webkit-scrollbar-track { background: transparent; }
+    ::-webkit-scrollbar-thumb { background: #D5D5CE; border-radius: 9999px; }
+    ::-webkit-scrollbar-thumb:hover { background: #B8B8B0; }
+    .no-scrollbar::-webkit-scrollbar { display: none; }
+    .no-scrollbar { -ms-overflow-style: none; scrollbar-width: none; }
+    .wardrobe-card {
+      transition: transform 0.18s ease, box-shadow 0.18s ease, border-color 0.18s ease;
+    }
+    .wardrobe-card:hover {
+      transform: translateY(-2px);
+      box-shadow: 0 12px 26px -12px rgba(30, 30, 29, 0.1);
+    }
+    @keyframes slideUpFade {
+      from { opacity: 0; transform: translate(-50%, 10px); }
+      to { opacity: 1; transform: translate(-50%, 0); }
+    }
+    .toast-enter { animation: slideUpFade 0.2s ease-out forwards; }
+  </style>
+</head>
+<body class="bg-canvas text-ink font-sans antialiased min-h-screen flex flex-col">
+
+  <!-- ==================== APP LOADING / SPLASH SCREEN ==================== -->
+  <div id="app-splash" class="fixed inset-0 z-[100] bg-canvas flex flex-col items-center justify-center gap-4 select-none">
+    <div class="w-16 h-16 rounded-2xl bg-ink text-white flex items-center justify-center shadow-lg hanger-float">
+      <svg class="w-9 h-9" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round">
+        <path d="M12 6a2 2 0 1 0-2-2" />
+        <path d="M12 6v2l8 5a2 2 0 0 1-1 3.7H5a2 2 0 0 1-1-3.7l8-5" />
+      </svg>
+    </div>
+    <div class="text-center">
+      <p class="text-lg font-semibold tracking-tight text-ink">ClosetLab</p>
+      <p class="text-xs text-muted mt-0.5">Loading your wardrobe...</p>
+    </div>
+  </div>
+
+  <!-- ==================== LOGIN OVERLAY ==================== -->
+  <div id="login-overlay" class="fixed inset-0 z-[90] hidden bg-canvas flex items-center justify-center p-4 safe-top safe-bottom">
+    <div class="w-full max-w-sm bg-surface border border-borderSubtle rounded-3xl p-6 shadow-xl space-y-5">
+      <div class="flex flex-col items-center text-center gap-2">
+        <div class="w-12 h-12 rounded-2xl bg-ink text-white flex items-center justify-center shadow-md">
+          <svg class="w-6 h-6" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+            <path d="M12 6a2 2 0 1 0-2-2" />
+            <path d="M12 6v2l8 5a2 2 0 0 1-1 3.7H5a2 2 0 0 1-1-3.7l8-5" />
+          </svg>
+        </div>
+        <div>
+          <h2 id="auth-modal-title" class="text-lg font-semibold tracking-tight text-ink">Sign in to ClosetLab</h2>
+          <p id="auth-modal-subtitle" class="text-xs text-muted mt-0.5">Each account has its own private closet.</p>
+        </div>
+      </div>
+
+      <form id="login-form" class="space-y-3.5">
+        <div>
+          <label for="login-username" class="block text-xs font-medium text-ink mb-1">Username</label>
+          <input id="login-username" required autocomplete="username" type="text" placeholder="Enter username" class="w-full px-3.5 py-2.5 rounded-xl bg-canvas border border-borderSubtle text-xs text-ink focus:outline-none focus:border-ink" />
+        </div>
+        <div id="login-password-wrap">
+          <label for="login-password" class="block text-xs font-medium text-ink mb-1">Password <span class="text-muted font-normal">(optional if passwordless)</span></label>
+          <input id="login-password" autocomplete="current-password" type="password" placeholder="Enter password or leave blank" class="w-full px-3.5 py-2.5 rounded-xl bg-canvas border border-borderSubtle text-xs text-ink focus:outline-none focus:border-ink" />
+        </div>
+        <label id="signup-passwordless-wrap" class="hidden flex items-center gap-2 text-xs text-muted cursor-pointer select-none">
+          <input id="signup-passwordless" type="checkbox" class="rounded border-borderSubtle" />
+          <span>No password required (passwordless login)</span>
+        </label>
+        <p id="login-error" class="hidden text-[11px] font-medium text-red-600 text-center">Invalid username or password.</p>
+        <button type="submit" id="auth-submit-btn" class="w-full py-2.5 rounded-full bg-ink text-white text-xs font-medium hover:bg-neutral-800 active:scale-[0.98] transition shadow-sm">
+          Sign In
+        </button>
+      </form>
+
+      <!-- 4-Digit OTP Password Reset Panel -->
+      <form id="otp-reset-form" class="hidden space-y-3">
+        <div>
+          <label for="otp-username" class="block text-xs font-medium text-ink mb-1">Username</label>
+          <input id="otp-username" required type="text" placeholder="Enter your username" class="w-full px-3.5 py-2.5 rounded-xl bg-canvas border border-borderSubtle text-xs text-ink focus:outline-none focus:border-ink" />
+        </div>
+        <div>
+          <label for="otp-code" class="block text-xs font-medium text-ink mb-1">4-Digit Admin OTP</label>
+          <input id="otp-code" required type="text" inputmode="numeric" maxlength="4" placeholder="e.g., 4829" class="w-full px-3.5 py-2.5 rounded-xl bg-canvas border border-borderSubtle text-xs text-ink tracking-widest font-mono focus:outline-none focus:border-ink" />
+        </div>
+        <div>
+          <label for="otp-new-password" class="block text-xs font-medium text-ink mb-1">New Password</label>
+          <input id="otp-new-password" type="password" placeholder="New password (or leave blank for none)" class="w-full px-3.5 py-2.5 rounded-xl bg-canvas border border-borderSubtle text-xs text-ink focus:outline-none focus:border-ink" />
+        </div>
+        <label class="flex items-center gap-2 text-xs text-muted cursor-pointer select-none">
+          <input id="otp-make-passwordless" type="checkbox" class="rounded border-borderSubtle" />
+          <span>Remove password (passwordless login)</span>
+        </label>
+        <p id="otp-error" class="hidden text-[11px] font-medium text-red-600 text-center"></p>
+        <button type="submit" class="w-full py-2.5 rounded-full bg-ink text-white text-xs font-medium hover:bg-neutral-800 transition shadow-sm">
+          Reset Password
+        </button>
+        <button type="button" id="request-otp-btn" class="w-full py-2 rounded-full bg-warmSoft text-ink text-xs font-medium border border-warm/30 hover:opacity-90 transition">
+          Request 4-Digit OTP from Admin
+        </button>
+      </form>
+
+      <div class="pt-3 border-t border-borderSubtle text-center space-y-2">
+        <button type="button" id="auth-toggle-mode-btn" class="block w-full text-xs text-muted hover:text-ink transition">
+          Don't have an account? <span class="font-semibold text-ink underline">Sign up</span>
+        </button>
+        <button type="button" id="toggle-otp-reset-btn" class="block w-full text-[11px] font-medium text-warm underline hover:text-ink transition">
+          Forgot password?
+        </button>
+      </div>
+    </div>
+  </div>
+
+  <!-- ==================== SLIDE-OVER SIDEBAR ==================== -->
+  <div id="sidebar-backdrop" class="fixed inset-0 z-40 bg-black/40 backdrop-blur-[2px] opacity-0 pointer-events-none transition-opacity duration-200"></div>
+  <aside id="app-sidebar" class="fixed top-0 left-0 bottom-0 z-50 w-72 max-w-[85vw] bg-surface border-r border-borderSubtle shadow-2xl transform -translate-x-full transition-transform duration-250 ease-out flex flex-col safe-top safe-bottom">
+    <div class="px-5 py-4 border-b border-borderSubtle flex items-center justify-between">
+      <div class="flex items-center gap-2.5">
+        <div class="w-8 h-8 rounded-xl bg-ink text-white flex items-center justify-center">
+          <svg class="w-4 h-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+            <path d="M12 6a2 2 0 1 0-2-2" />
+            <path d="M12 6v2l8 5a2 2 0 0 1-1 3.7H5a2 2 0 0 1-1-3.7l8-5" />
+          </svg>
+        </div>
+        <div>
+          <p class="text-sm font-semibold tracking-tight text-ink">ClosetLab</p>
+          <p class="text-[10px] text-muted"><span id="sidebar-pieces-count">0</span> pieces &bull; <span id="sidebar-outfits-count">0</span> outfits</p>
+        </div>
+      </div>
+      <button type="button" id="close-sidebar-btn" class="w-8 h-8 rounded-full hover:bg-canvas flex items-center justify-center text-muted hover:text-ink transition">
+        <svg class="w-4 h-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M18 6 6 18M6 6l12 12" /></svg>
+      </button>
+    </div>
+
+    <!-- Account Switcher inside Sidebar (Admin Only) -->
+    <div id="sidebar-account-section" class="hidden px-4 py-3 border-b border-borderSubtle space-y-2 bg-canvas/50">
+      <div class="flex items-center justify-between">
+        <span class="text-[10px] font-semibold uppercase tracking-wider text-muted">Active Closet (Admin)</span>
+        <button type="button" id="sidebar-new-account-btn" class="text-[10px] font-medium text-warm hover:underline">+ New</button>
+      </div>
+      <select id="sidebar-account-select" class="w-full px-3 py-2 rounded-xl bg-surface border border-borderSubtle text-xs font-medium text-ink focus:outline-none focus:border-ink"></select>
+    </div>
+
+    <!-- Navigation Links -->
+    <nav class="flex-1 overflow-y-auto p-3 space-y-1">
+      <button type="button" data-tab="closet" class="tab-btn sidebar-link w-full flex items-center justify-between px-3.5 py-2.5 rounded-xl text-xs font-medium bg-ink text-white transition">
+        <span class="flex items-center gap-2.5"><span>🧥</span> <span id="sidebar-closet-label">My Closet</span></span>
+      </button>
+      <button type="button" data-tab="builder" class="tab-btn sidebar-link w-full flex items-center justify-between px-3.5 py-2.5 rounded-xl text-xs font-medium text-muted hover:bg-canvas hover:text-ink transition">
+        <span class="flex items-center gap-2.5"><span>✨</span> Outfit Builder</span>
+      </button>
+      <button type="button" data-tab="creator" class="tab-btn sidebar-link w-full flex items-center justify-between px-3.5 py-2.5 rounded-xl text-xs font-medium text-muted hover:bg-canvas hover:text-ink transition">
+        <span class="flex items-center gap-2.5"><span>🪄</span> Smart Creator</span>
+      </button>
+      <button type="button" data-tab="saved" class="tab-btn sidebar-link w-full flex items-center justify-between px-3.5 py-2.5 rounded-xl text-xs font-medium text-muted hover:bg-canvas hover:text-ink transition">
+        <span class="flex items-center gap-2.5"><span>📌</span> Saved Outfits</span>
+        <span id="saved-count-sidebar" class="px-2 py-0.5 rounded-full bg-canvas text-ink text-[10px] font-semibold">0</span>
+      </button>
+      <button type="button" data-tab="occasions" class="tab-btn sidebar-link w-full flex items-center justify-between px-3.5 py-2.5 rounded-xl text-xs font-medium text-muted hover:bg-canvas hover:text-ink transition">
+        <span class="flex items-center gap-2.5"><span>📅</span> Occasions</span>
+      </button>
+      <button type="button" data-tab="packing" class="tab-btn sidebar-link w-full flex items-center justify-between px-3.5 py-2.5 rounded-xl text-xs font-medium text-muted hover:bg-canvas hover:text-ink transition">
+        <span class="flex items-center gap-2.5"><span>🧳</span> Trip Packing</span>
+      </button>
+      <button type="button" data-tab="query" class="user-only-nav tab-btn sidebar-link w-full flex items-center justify-between px-3.5 py-2.5 rounded-xl text-xs font-medium text-muted hover:bg-canvas hover:text-ink transition">
+        <span class="flex items-center gap-2.5"><span>💬</span> Ask Admin</span>
+      </button>
+      <button type="button" data-tab="inbox" class="admin-only-nav hidden tab-btn sidebar-link w-full flex items-center justify-between px-3.5 py-2.5 rounded-xl text-xs font-medium text-muted hover:bg-canvas hover:text-ink transition">
+        <span class="flex items-center gap-2.5"><span>📥</span> Admin Inbox</span>
+        <span id="inbox-unread-sidebar" class="hidden px-2 py-0.5 rounded-full bg-warm text-white text-[10px] font-semibold">0</span>
+      </button>
+      <button type="button" data-tab="export" class="admin-only-nav hidden tab-btn sidebar-link w-full flex items-center justify-between px-3.5 py-2.5 rounded-xl text-xs font-medium text-muted hover:bg-canvas hover:text-ink transition">
+        <span class="flex items-center gap-2.5"><span>☁️</span> Export &amp; Sync</span>
+      </button>
+    </nav>
+
+    <div class="p-3 border-t border-borderSubtle space-y-2">
+      <button type="button" id="sidebar-add-piece-btn" class="w-full py-2.5 rounded-full bg-ink text-white text-xs font-medium hover:bg-neutral-800 transition shadow-sm">
+        + Add New Piece
+      </button>
+      <button type="button" id="sidebar-logout-btn" class="w-full py-2 rounded-full border border-borderSubtle text-xs font-medium text-muted hover:text-red-600 hover:border-red-200 transition">
+        Sign Out / Switch Account
+      </button>
+    </div>
+  </aside>
+
+  <!-- ==================== STICKY HEADER ==================== -->
+  <header class="sticky top-0 z-30 bg-surface/90 backdrop-blur-md border-b border-borderSubtle safe-top">
+    <div class="max-w-7xl mx-auto px-4 sm:px-6 h-16 flex items-center justify-between gap-3">
+      <div class="flex items-center gap-3 min-w-0">
+        <button type="button" id="open-sidebar-btn" class="w-9 h-9 rounded-xl border border-borderSubtle bg-canvas hover:bg-borderSubtle/40 flex items-center justify-center text-ink transition shrink-0" aria-label="Open menu">
+          <svg class="w-5 h-5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M4 6h16M4 12h16M4 18h16" /></svg>
+        </button>
+        <div class="flex items-center gap-2.5 min-w-0">
+          <div class="w-8 h-8 rounded-xl bg-ink text-white flex items-center justify-center shrink-0">
+            <svg class="w-4 h-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+              <path d="M12 6a2 2 0 1 0-2-2" />
+              <path d="M12 6v2l8 5a2 2 0 0 1-1 3.7H5a2 2 0 0 1-1-3.7l8-5" />
+            </svg>
+          </div>
+          <div class="min-w-0">
+            <h1 class="text-sm sm:text-base font-semibold tracking-tight text-ink leading-tight truncate">ClosetLab</h1>
+            <p class="text-[10px] text-muted truncate">
+              <span id="active-account-badge" class="font-medium text-ink">Didula</span> &bull; <span id="total-pieces-count">0</span> pieces
+            </p>
+          </div>
+        </div>
+      </div>
+
+      <!-- Desktop Quick Nav -->
+      <nav class="hidden lg:flex items-center gap-1 bg-canvas p-1 rounded-full border border-borderSubtle">
+        <button type="button" data-tab="closet" class="tab-btn px-3 py-1.5 rounded-full text-xs font-medium bg-ink text-white transition">Closet</button>
+        <button type="button" data-tab="builder" class="tab-btn px-3 py-1.5 rounded-full text-xs font-medium text-muted hover:text-ink transition">Builder</button>
+        <button type="button" data-tab="creator" class="tab-btn px-3 py-1.5 rounded-full text-xs font-medium text-muted hover:text-ink transition">Creator</button>
+        <button type="button" data-tab="saved" class="tab-btn px-3 py-1.5 rounded-full text-xs font-medium text-muted hover:text-ink transition">Saved (<span id="saved-count-desktop">0</span>)</button>
+        <button type="button" data-tab="occasions" class="tab-btn px-3 py-1.5 rounded-full text-xs font-medium text-muted hover:text-ink transition">Occasions</button>
+        <button type="button" data-tab="packing" class="tab-btn px-3 py-1.5 rounded-full text-xs font-medium text-muted hover:text-ink transition">Packing</button>
+        <button type="button" data-tab="query" class="user-only-nav tab-btn px-3 py-1.5 rounded-full text-xs font-medium text-muted hover:text-ink transition">Ask Admin</button>
+        <button type="button" data-tab="inbox" class="admin-only-nav hidden tab-btn px-3 py-1.5 rounded-full text-xs font-medium text-muted hover:text-ink transition">Inbox <span id="inbox-unread-desktop" class="hidden ml-1 px-1.5 py-0.2 rounded-full bg-warm text-white text-[10px]">0</span></button>
+        <button type="button" data-tab="export" class="admin-only-nav hidden tab-btn px-3 py-1.5 rounded-full text-xs font-medium text-muted hover:text-ink transition">Sync</button>
+      </nav>
+
+      <button type="button" id="open-add-modal-btn" class="px-3.5 py-2 rounded-full bg-ink text-white text-xs font-medium hover:bg-neutral-800 active:scale-[0.98] transition shrink-0 shadow-sm">
+        + Add Piece
+      </button>
+    </div>
+  </header>
+
+  <!-- ==================== MAIN WORKSPACE ==================== -->
+  <main class="flex-1 max-w-7xl w-full mx-auto px-4 sm:px-6 py-6 space-y-6">
+
+    <!-- TAB 1: MY CLOSET -->
+    <section id="tab-closet" class="space-y-5">
+      <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+        <div>
+          <h2 id="closet-tab-heading" class="text-lg font-semibold tracking-tight text-ink">My Closet</h2>
+          <p class="text-xs text-muted">Browse, filter, and manage every piece in your wardrobe.</p>
+        </div>
+        <div class="flex items-center gap-2 w-full sm:w-auto">
+          <input id="closet-search" type="search" placeholder="Search name, color, vibe..." class="flex-1 sm:w-64 px-3.5 py-2 rounded-full bg-surface border border-borderSubtle text-xs text-ink focus:outline-none focus:border-ink" />
+          <button type="button" id="add-category-btn" class="px-3 py-2 rounded-full bg-surface border border-borderSubtle text-xs font-medium text-ink hover:bg-canvas shrink-0 transition">+ Category</button>
+        </div>
+      </div>
+
+      <div id="category-filters" class="flex items-center gap-2 overflow-x-auto no-scrollbar pb-1"></div>
+
+      <div id="closet-grid" class="grid grid-cols-2 sm:grid-cols-3 md:grid-cols-4 lg:grid-cols-5 gap-3.5"></div>
+      <div id="closet-empty-state" class="hidden py-16 text-center bg-surface border border-dashed border-borderSubtle rounded-2xl">
+        <p class="text-sm font-medium text-ink">No matching pieces found</p>
+        <p class="text-xs text-muted mt-1">Try clearing your search or tap "+ Add Piece" to add something new.</p>
+      </div>
+    </section>
+
+    <!-- TAB 2: OUTFIT BUILDER -->
+    <section id="tab-builder" class="hidden space-y-6">
+      <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+        <div>
+          <h2 class="text-lg font-semibold tracking-tight text-ink">Outfit Builder</h2>
+          <p class="text-xs text-muted">Combine pieces and check live styling rules as you build.</p>
+        </div>
+        <div class="flex items-center gap-2">
+          <button type="button" id="clear-builder-btn" class="px-3.5 py-2 rounded-full border border-borderSubtle bg-surface text-xs font-medium text-muted hover:text-ink transition">Clear</button>
+          <button type="button" id="builder-suggest-btn" class="px-3.5 py-2 rounded-full bg-warmSoft text-ink text-xs font-medium border border-warm/30 hover:opacity-90 transition">✨ Auto Suggest</button>
+        </div>
+      </div>
+
+      <div class="grid grid-cols-1 lg:grid-cols-12 gap-5">
+        <div class="lg:col-span-7 space-y-4">
+          <div class="grid grid-cols-2 sm:grid-cols-5 gap-2.5">
+            <div id="slot-top"></div>
+            <div id="slot-bottom"></div>
+            <div id="slot-shoes"></div>
+            <div id="slot-outerwear"></div>
+            <div id="slot-accessories"></div>
+          </div>
+
+          <div class="bg-surface border border-borderSubtle rounded-2xl p-4 flex flex-col sm:flex-row items-stretch sm:items-center gap-2.5">
+            <input id="outfit-name-input" type="text" placeholder="Outfit name (e.g., Coffee Run)" class="flex-1 px-3.5 py-2 rounded-xl bg-canvas border border-borderSubtle text-xs focus:outline-none focus:border-ink" />
+            <select id="outfit-formality-select" class="px-3 py-2 rounded-xl bg-canvas border border-borderSubtle text-xs focus:outline-none focus:border-ink">
+              <option value="Casual">Casual</option>
+              <option value="Smart-Casual">Smart-Casual</option>
+              <option value="Formal">Formal</option>
+            </select>
+            <button type="button" id="save-outfit-btn" class="px-4 py-2 rounded-full bg-ink text-white text-xs font-medium hover:bg-neutral-800 transition">Save Outfit</button>
+          </div>
+        </div>
+
+        <div class="lg:col-span-5 bg-surface border border-borderSubtle rounded-2xl p-4 space-y-3">
+          <div class="flex items-center justify-between">
+            <h3 class="text-sm font-semibold text-ink">Live Styling Checks</h3>
+            <span id="overall-score-badge" class="px-2.5 py-0.5 rounded-full bg-canvas border border-borderSubtle text-[10px] font-medium text-muted">Select items to check</span>
+          </div>
+          <div class="space-y-2">
+            <div id="check-color" class="p-3 rounded-xl bg-canvas border border-borderSubtle flex items-start justify-between gap-2">
+              <div>
+                <p class="text-xs font-medium text-ink">3-Color Rule</p>
+                <p class="check-desc text-[11px] text-muted">Keep outfits to 3 color families or fewer.</p>
+              </div>
+              <span class="status-pill text-[10px] font-medium px-2 py-0.5 rounded-full border bg-white text-muted border-borderSubtle">Waiting</span>
+            </div>
+            <div id="check-ratio" class="p-3 rounded-xl bg-canvas border border-borderSubtle flex items-start justify-between gap-2">
+              <div>
+                <p class="text-xs font-medium text-ink">Base Ratio</p>
+                <p class="check-desc text-[11px] text-muted">Balance dominant neutral, secondary piece, and accent.</p>
+              </div>
+              <span class="status-pill text-[10px] font-medium px-2 py-0.5 rounded-full border bg-white text-muted border-borderSubtle">Waiting</span>
+            </div>
+            <div id="check-sandwich" class="p-3 rounded-xl bg-canvas border border-borderSubtle flex items-start justify-between gap-2">
+              <div>
+                <p class="text-xs font-medium text-ink">Sandwich Rule</p>
+                <p class="check-desc text-[11px] text-muted">Match your shoes to your top or outerwear color.</p>
+              </div>
+              <span class="status-pill text-[10px] font-medium px-2 py-0.5 rounded-full border bg-white text-muted border-borderSubtle">Waiting</span>
+            </div>
+            <div id="check-third" class="p-3 rounded-xl bg-canvas border border-borderSubtle flex items-start justify-between gap-2">
+              <div>
+                <p class="text-xs font-medium text-ink">Third Piece</p>
+                <p class="check-desc text-[11px] text-muted">Add outerwear or an accessory to elevate the outfit.</p>
+              </div>
+              <span class="status-pill text-[10px] font-medium px-2 py-0.5 rounded-full border bg-white text-muted border-borderSubtle">Waiting</span>
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <div class="bg-surface border border-borderSubtle rounded-2xl p-4 space-y-3">
+        <h3 class="text-xs font-semibold uppercase tracking-wider text-muted">Tap a Piece to Add</h3>
+        <div id="builder-picker-grid" class="grid grid-cols-3 sm:grid-cols-5 md:grid-cols-7 gap-2.5"></div>
+      </div>
+    </section>
+
+    <!-- TAB 3: SMART CREATOR -->
+    <section id="tab-creator" class="hidden space-y-5">
+      <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+        <div>
+          <h2 class="text-lg font-semibold tracking-tight text-ink">Smart Outfit Creator</h2>
+          <p class="text-xs text-muted">Auto-generate cohesive looks from pieces you already own.</p>
+        </div>
+        <button type="button" id="creator-shuffle-btn" class="px-4 py-2 rounded-full bg-ink text-white text-xs font-medium hover:bg-neutral-800 transition shrink-0">↻ Shuffle Looks</button>
+      </div>
+
+      <div class="grid grid-cols-1 sm:grid-cols-3 gap-3 bg-surface border border-borderSubtle rounded-2xl p-4">
+        <div>
+          <label for="creator-formality" class="block text-[11px] font-medium text-muted mb-1">Formality</label>
+          <select id="creator-formality" class="w-full px-3 py-2 rounded-xl bg-canvas border border-borderSubtle text-xs focus:outline-none focus:border-ink">
+            <option value="Any">Any Formality</option>
+            <option value="Casual">Casual</option>
+            <option value="Smart-Casual">Smart-Casual</option>
+            <option value="Formal">Formal</option>
+          </select>
+        </div>
+        <div>
+          <label for="creator-anchor" class="block text-[11px] font-medium text-muted mb-1">Anchor Piece</label>
+          <select id="creator-anchor" class="w-full px-3 py-2 rounded-xl bg-canvas border border-borderSubtle text-xs focus:outline-none focus:border-ink">
+            <option value="">— No Anchor (Auto) —</option>
+          </select>
+        </div>
+        <div>
+          <label for="creator-vibe" class="block text-[11px] font-medium text-muted mb-1">Styling Focus</label>
+          <select id="creator-vibe" class="w-full px-3 py-2 rounded-xl bg-canvas border border-borderSubtle text-xs focus:outline-none focus:border-ink">
+            <option value="balanced">Balanced Neutrals</option>
+            <option value="sandwich">Sandwich Color Match</option>
+            <option value="layering">Layered Look</option>
+          </select>
+        </div>
+      </div>
+
+      <div id="creator-results" class="grid grid-cols-1 md:grid-cols-2 gap-4"></div>
+    </section>
+
+    <!-- TAB 4: SAVED OUTFITS -->
+    <section id="tab-saved" class="hidden space-y-5">
+      <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+        <div>
+          <h2 class="text-lg font-semibold tracking-tight text-ink">Saved Outfits</h2>
+          <p class="text-xs text-muted">Your go-to combinations, sorted by formality.</p>
+        </div>
+        <select id="saved-sort-select" class="px-3 py-2 rounded-xl bg-surface border border-borderSubtle text-xs focus:outline-none focus:border-ink">
+          <option value="newest">Newest First</option>
+          <option value="casual-to-formal">Casual → Formal</option>
+          <option value="formal-to-casual">Formal → Casual</option>
+        </select>
+      </div>
+
+      <div class="flex items-center gap-2 overflow-x-auto no-scrollbar pb-1">
+        <button type="button" data-formality="All" class="formality-pill px-3.5 py-1.5 rounded-full text-xs font-medium bg-ink text-white border border-borderSubtle transition">All</button>
+        <button type="button" data-formality="Casual" class="formality-pill px-3.5 py-1.5 rounded-full text-xs font-medium text-muted bg-surface border border-borderSubtle hover:text-ink transition">Casual</button>
+        <button type="button" data-formality="Smart-Casual" class="formality-pill px-3.5 py-1.5 rounded-full text-xs font-medium text-muted bg-surface border border-borderSubtle hover:text-ink transition">Smart-Casual</button>
+        <button type="button" data-formality="Formal" class="formality-pill px-3.5 py-1.5 rounded-full text-xs font-medium text-muted bg-surface border border-borderSubtle hover:text-ink transition">Formal</button>
+      </div>
+
+      <div id="saved-outfits-grid" class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-4"></div>
+      <div id="saved-empty-state" class="hidden py-16 text-center bg-surface border border-dashed border-borderSubtle rounded-2xl">
+        <p class="text-sm font-medium text-ink">No saved outfits yet</p>
+        <p class="text-xs text-muted mt-1">Head to the Outfit Builder or Smart Creator to save your first look.</p>
+      </div>
+    </section>
+
+    <!-- TAB 5: OCCASIONS -->
+    <section id="tab-occasions" class="hidden space-y-5">
+      <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+        <div>
+          <h2 class="text-lg font-semibold tracking-tight text-ink">Occasions</h2>
+          <p class="text-xs text-muted">Plan what to wear for upcoming events and dates.</p>
+        </div>
+        <button type="button" id="toggle-occasion-form-btn" class="px-4 py-2 rounded-full bg-ink text-white text-xs font-medium hover:bg-neutral-800 transition">+ Plan Occasion</button>
+      </div>
+
+      <form id="occasion-form" class="hidden bg-surface border border-borderSubtle rounded-2xl p-5 space-y-4">
+        <div class="grid grid-cols-1 sm:grid-cols-3 gap-3">
+          <input id="occ-name" required type="text" placeholder="Event name (e.g., Dinner)" class="px-3.5 py-2 rounded-xl bg-canvas border border-borderSubtle text-xs focus:outline-none focus:border-ink" />
+          <input id="occ-date" required type="date" class="px-3.5 py-2 rounded-xl bg-canvas border border-borderSubtle text-xs focus:outline-none focus:border-ink" />
+          <select id="occ-formality" class="px-3 py-2 rounded-xl bg-canvas border border-borderSubtle text-xs focus:outline-none focus:border-ink">
+            <option value="Casual">Casual</option>
+            <option value="Smart-Casual">Smart-Casual</option>
+            <option value="Formal">Formal</option>
+          </select>
+        </div>
+        <input id="occ-notes" type="text" placeholder="Notes (venue, weather, dress code)" class="w-full px-3.5 py-2 rounded-xl bg-canvas border border-borderSubtle text-xs focus:outline-none focus:border-ink" />
+        <div id="occ-outfit-checkboxes" class="grid grid-cols-1 sm:grid-cols-3 gap-2"></div>
+        <div class="flex justify-end gap-2">
+          <button type="button" id="cancel-occasion-form-btn" class="px-3.5 py-1.5 rounded-full border border-borderSubtle text-xs text-muted hover:text-ink">Cancel</button>
+          <button type="submit" class="px-4 py-1.5 rounded-full bg-ink text-white text-xs font-medium hover:bg-neutral-800">Save Occasion</button>
+        </div>
+      </form>
+
+      <div class="flex flex-wrap items-center justify-between gap-2">
+        <div class="flex items-center gap-2 overflow-x-auto no-scrollbar">
+          <button type="button" data-occ-filter="All" class="occ-filter-pill px-3.5 py-1.5 rounded-full text-xs font-medium bg-ink text-white border border-borderSubtle transition">All</button>
+          <button type="button" data-occ-filter="Casual" class="occ-filter-pill px-3.5 py-1.5 rounded-full text-xs font-medium text-muted bg-surface border border-borderSubtle hover:text-ink transition">Casual</button>
+          <button type="button" data-occ-filter="Smart-Casual" class="occ-filter-pill px-3.5 py-1.5 rounded-full text-xs font-medium text-muted bg-surface border border-borderSubtle hover:text-ink transition">Smart-Casual</button>
+          <button type="button" data-occ-filter="Formal" class="occ-filter-pill px-3.5 py-1.5 rounded-full text-xs font-medium text-muted bg-surface border border-borderSubtle hover:text-ink transition">Formal</button>
+        </div>
+        <select id="occ-sort-select" class="px-3 py-1.5 rounded-xl bg-surface border border-borderSubtle text-xs focus:outline-none focus:border-ink">
+          <option value="date-asc">Soonest First</option>
+          <option value="date-desc">Latest First</option>
+        </select>
+      </div>
+
+      <div id="occasions-list" class="grid grid-cols-1 md:grid-cols-2 gap-4"></div>
+      <div id="occasions-empty" class="hidden py-16 text-center bg-surface border border-dashed border-borderSubtle rounded-2xl">
+        <p class="text-sm font-medium text-ink">No occasions planned yet</p>
+      </div>
+    </section>
+
+    <!-- TAB 6: TRIP PACKING -->
+    <section id="tab-packing" class="hidden space-y-5">
+      <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+        <div>
+          <h2 class="text-lg font-semibold tracking-tight text-ink">Trip Packing</h2>
+          <p class="text-xs text-muted">Assign saved outfits by day and generate a minimal capsule packing list.</p>
+        </div>
+        <button type="button" id="toggle-trip-form-btn" class="px-4 py-2 rounded-full bg-ink text-white text-xs font-medium hover:bg-neutral-800 transition">+ New Trip</button>
+      </div>
+
+      <form id="trip-form" class="hidden bg-surface border border-borderSubtle rounded-2xl p-5 space-y-4">
+        <div class="grid grid-cols-1 sm:grid-cols-3 gap-3">
+          <input id="trip-name" required type="text" placeholder="Trip name (e.g., Galle Weekend)" class="px-3.5 py-2 rounded-xl bg-canvas border border-borderSubtle text-xs focus:outline-none focus:border-ink" />
+          <input id="trip-dest" type="text" placeholder="Destination" class="px-3.5 py-2 rounded-xl bg-canvas border border-borderSubtle text-xs focus:outline-none focus:border-ink" />
+          <input id="trip-days" required type="number" min="1" max="30" value="3" placeholder="Days" class="px-3.5 py-2 rounded-xl bg-canvas border border-borderSubtle text-xs focus:outline-none focus:border-ink" />
+        </div>
+        <div class="flex justify-end gap-2">
+          <button type="button" id="cancel-trip-form-btn" class="px-3.5 py-1.5 rounded-full border border-borderSubtle text-xs text-muted hover:text-ink">Cancel</button>
+          <button type="submit" class="px-4 py-1.5 rounded-full bg-ink text-white text-xs font-medium hover:bg-neutral-800">Create Trip</button>
+        </div>
+      </form>
+
+      <div id="trips-list" class="flex items-center gap-2 overflow-x-auto no-scrollbar pb-1"></div>
+      <div id="trip-workspace"></div>
+    </section>
+
+    <!-- TAB 7: USER QUERY / ASK ADMIN -->
+    <section id="tab-query" class="hidden space-y-5">
+      <div>
+        <h2 class="text-lg font-semibold tracking-tight text-ink">Ask Admin</h2>
+        <p class="text-xs text-muted">Send a question, feedback, or account request directly to the Admin Inbox.</p>
+      </div>
+
+      <form id="user-query-form" class="bg-surface border border-borderSubtle rounded-2xl p-5 space-y-3.5">
+        <div>
+          <label for="query-subject" class="block text-xs font-medium text-ink mb-1">Subject</label>
+          <input id="query-subject" required type="text" placeholder="e.g., Password reset, feature idea, help..." class="w-full px-3.5 py-2 rounded-xl bg-canvas border border-borderSubtle text-xs focus:outline-none focus:border-ink" />
+        </div>
+        <div>
+          <label for="query-message" class="block text-xs font-medium text-ink mb-1">Message</label>
+          <textarea id="query-message" required rows="3" placeholder="Write your message to Admin..." class="w-full px-3.5 py-2 rounded-xl bg-canvas border border-borderSubtle text-xs focus:outline-none focus:border-ink"></textarea>
+        </div>
+        <div class="flex justify-end">
+          <button type="submit" class="px-5 py-2 rounded-full bg-ink text-white text-xs font-medium hover:bg-neutral-800 transition">Send to Admin</button>
+        </div>
+      </form>
+
+      <div class="space-y-3">
+        <h3 class="text-xs font-semibold uppercase tracking-wider text-muted">Your Sent Messages</h3>
+        <div id="user-queries-list" class="space-y-2.5"></div>
+      </div>
+    </section>
+
+    <!-- TAB 8: ADMIN INBOX (ADMIN ONLY) -->
+    <section id="tab-inbox" class="hidden space-y-5">
+      <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+        <div>
+          <h2 class="text-lg font-semibold tracking-tight text-ink">Admin Inbox &amp; Queries</h2>
+          <p class="text-xs text-muted">Review user messages, reply, or generate 4-digit OTPs for password resets.</p>
+        </div>
+        <div class="flex items-center gap-2">
+          <button type="button" data-inbox-filter="all" class="inbox-filter-pill px-3.5 py-1.5 rounded-full text-xs font-medium bg-ink text-white border border-borderSubtle transition">All</button>
+          <button type="button" data-inbox-filter="unread" class="inbox-filter-pill px-3.5 py-1.5 rounded-full text-xs font-medium text-muted bg-surface border border-borderSubtle hover:text-ink transition">Unread</button>
+        </div>
+      </div>
+
+      <div id="admin-inbox-list" class="space-y-3"></div>
+      <div id="admin-inbox-empty" class="hidden py-16 text-center bg-surface border border-dashed border-borderSubtle rounded-2xl">
+        <p class="text-sm font-medium text-ink">Inbox is empty</p>
+        <p class="text-xs text-muted mt-1">User queries and password reset requests will appear here.</p>
+      </div>
+    </section>
+
+    <!-- TAB 9: EXPORT & CLOUD SYNC (ADMIN ONLY) -->
+    <section id="tab-export" class="hidden space-y-6">
+      <div>
+        <h2 class="text-lg font-semibold tracking-tight text-ink">Export &amp; Cloud Sync</h2>
+        <p class="text-xs text-muted">Sync your closet to Supabase, manage accounts, or copy a backup.</p>
+      </div>
+
+      <!-- Supabase Cloud Sync Card -->
+      <div class="bg-surface border border-borderSubtle rounded-2xl p-5 space-y-4">
+        <div class="flex items-center justify-between gap-2">
+          <div>
+            <h3 class="text-sm font-semibold text-ink">Cloud Sync (Supabase)</h3>
+            <p class="text-xs text-muted">Separates your data from the app code so future updates never wipe your closet.</p>
+          </div>
+          <span id="cloud-status-badge" class="px-2.5 py-1 rounded-full text-[10px] font-medium border bg-canvas border-borderSubtle text-muted">Not Connected</span>
+        </div>
+
+        <div class="space-y-3">
+          <div>
+            <label for="sb-url" class="block text-xs font-medium text-ink mb-1">Supabase Project URL</label>
+            <input id="sb-url" type="url" placeholder="https://xxxx.supabase.co" class="w-full px-3.5 py-2 rounded-xl bg-canvas border border-borderSubtle text-xs focus:outline-none focus:border-ink" />
+          </div>
+          <div>
+            <label for="sb-key" class="block text-xs font-medium text-ink mb-1">Supabase Anon Public Key</label>
+            <input id="sb-key" type="password" placeholder="eyJ... or sb_publishable_..." class="w-full px-3.5 py-2 rounded-xl bg-canvas border border-borderSubtle text-xs focus:outline-none focus:border-ink" />
+          </div>
+          <div>
+            <label for="sb-closet-id" class="block text-xs font-medium text-ink mb-1">Closet ID (sync key)</label>
+            <input id="sb-closet-id" type="text" placeholder="my-closet-1" class="w-full px-3.5 py-2 rounded-xl bg-canvas border border-borderSubtle text-xs focus:outline-none focus:border-ink" />
+          </div>
+        </div>
+
+        <div class="flex flex-wrap items-center gap-2">
+          <button type="button" id="sb-save-cfg-btn" class="px-4 py-2 rounded-full border border-borderSubtle text-xs font-medium text-ink hover:bg-canvas transition">Save Config</button>
+          <button type="button" id="sb-push-btn" class="px-4 py-2 rounded-full bg-ink text-white text-xs font-medium hover:bg-neutral-800 transition">Push to Cloud ↑</button>
+          <button type="button" id="sb-pull-btn" class="px-4 py-2 rounded-full bg-warmSoft text-ink text-xs font-medium border border-warm/30 hover:opacity-90 transition">Pull from Cloud ↓</button>
+        </div>
+      </div>
+
+      <!-- Accounts Card (Admin Only) -->
+      <div id="accounts-admin-card" class="hidden bg-surface border border-borderSubtle rounded-2xl p-5 space-y-4">
+        <div>
+          <h3 class="text-sm font-semibold text-ink">Accounts / Closets (Admin)</h3>
+          <p class="text-xs text-muted">Create, edit, delete accounts, allow passwordless access, or generate 4-digit reset OTPs.</p>
+        </div>
+        <div id="accounts-list" class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-2.5"></div>
+        <div class="p-3.5 rounded-xl bg-canvas border border-borderSubtle space-y-2.5">
+          <p class="text-xs font-semibold text-ink">Create New Account</p>
+          <div class="grid grid-cols-1 sm:grid-cols-2 gap-2">
+            <input id="new-account-input" type="text" placeholder="Username / Display name..." class="px-3.5 py-2 rounded-xl bg-surface border border-borderSubtle text-xs focus:outline-none focus:border-ink" />
+            <input id="new-account-password" type="password" placeholder="Password (leave blank for none)" class="px-3.5 py-2 rounded-xl bg-surface border border-borderSubtle text-xs focus:outline-none focus:border-ink" />
+          </div>
+          <div class="flex flex-wrap items-center justify-between gap-2">
+            <label class="flex items-center gap-2 text-xs text-muted cursor-pointer select-none">
+              <input id="new-account-passwordless" type="checkbox" class="rounded border-borderSubtle" />
+              <span>Allow passwordless login</span>
+            </label>
+            <button type="button" id="create-account-btn" class="px-4 py-2 rounded-full bg-ink text-white text-xs font-medium hover:bg-neutral-800 transition shrink-0">+ Create Account</button>
+          </div>
+        </div>
+      </div>
+
+      <!-- Export Card -->
+      <div class="bg-surface border border-borderSubtle rounded-2xl p-5 space-y-3">
+        <div class="flex flex-wrap items-center justify-between gap-2">
+          <div class="flex items-center gap-2">
+            <button type="button" id="export-mode-text" class="px-3.5 py-1.5 rounded-full text-xs font-medium bg-ink text-white transition">Text Summary</button>
+            <button type="button" id="export-mode-json" class="px-3.5 py-1.5 rounded-full text-xs font-medium bg-canvas text-muted border border-borderSubtle hover:text-ink transition">JSON Backup</button>
+          </div>
+          <button type="button" id="copy-export-btn" class="px-3.5 py-1.5 rounded-full border border-borderSubtle text-xs font-medium text-ink hover:bg-canvas transition">Copy to Clipboard</button>
+        </div>
+        <textarea id="export-textarea" readonly rows="10" class="w-full p-3.5 rounded-xl bg-canvas border border-borderSubtle font-mono text-[11px] text-ink focus:outline-none"></textarea>
+      </div>
+    </section>
+  </main>
+
+  <!-- ==================== ADD / EDIT PIECE MODAL ==================== -->
+  <div id="add-modal" class="fixed inset-0 z-50 hidden items-center justify-center bg-black/45 backdrop-blur-sm p-4">
+    <div class="bg-surface border border-borderSubtle rounded-2xl w-full max-w-lg max-h-[92vh] overflow-y-auto shadow-2xl">
+      <div class="sticky top-0 z-10 bg-surface border-b border-borderSubtle px-5 py-4 flex items-center justify-between">
+        <h3 id="modal-title" class="text-sm font-semibold text-ink">Add Clothing Piece</h3>
+        <button type="button" id="close-add-modal-btn" class="w-8 h-8 rounded-full hover:bg-canvas flex items-center justify-center text-muted hover:text-ink">×</button>
+      </div>
+      <form id="add-piece-form" class="p-5 space-y-4">
+        <div>
+          <label for="piece-name" class="block text-xs font-medium text-ink mb-1">Piece Name</label>
+          <input id="piece-name" required type="text" placeholder="e.g., White Linen Shirt" class="w-full px-3.5 py-2 rounded-xl bg-canvas border border-borderSubtle text-xs focus:outline-none focus:border-ink" />
+        </div>
+        <div class="grid grid-cols-2 gap-3">
+          <div id="piece-category-wrap">
+            <label for="piece-category" class="block text-xs font-medium text-ink mb-1">Category</label>
+            <select id="piece-category" class="w-full px-3 py-2 rounded-xl bg-canvas border border-borderSubtle text-xs focus:outline-none focus:border-ink"></select>
+          </div>
+          <div id="piece-fit-wrap">
+            <label for="piece-fit" class="block text-xs font-medium text-ink mb-1">Fit</label>
+            <select id="piece-fit" class="w-full px-3 py-2 rounded-xl bg-canvas border border-borderSubtle text-xs focus:outline-none focus:border-ink"></select>
+          </div>
+        </div>
+        <div id="piece-subtype-wrap" class="hidden">
+          <label for="piece-subtype" class="block text-xs font-medium text-ink mb-1">Top Subtype</label>
+          <input id="piece-subtype" type="text" placeholder="e.g., T-Shirt, Polo, Oxford, Hoodie" class="w-full px-3.5 py-2 rounded-xl bg-canvas border border-borderSubtle text-xs focus:outline-none focus:border-ink" />
+        </div>
+        <div class="grid grid-cols-2 gap-3">
+          <div>
+            <label for="piece-color" class="block text-xs font-medium text-ink mb-1">Color</label>
+            <input id="piece-color" required type="text" placeholder="e.g., Off-White" class="w-full px-3.5 py-2 rounded-xl bg-canvas border border-borderSubtle text-xs focus:outline-none focus:border-ink" />
+          </div>
+          <div>
+            <label for="piece-vibe" class="block text-xs font-medium text-ink mb-1">Vibe / Formality</label>
+            <input id="piece-vibe" type="text" placeholder="e.g., Casual, Smart-Casual" class="w-full px-3.5 py-2 rounded-xl bg-canvas border border-borderSubtle text-xs focus:outline-none focus:border-ink" />
+          </div>
+        </div>
+        <div>
+          <label for="piece-details" class="block text-xs font-medium text-ink mb-1">Details / Notes</label>
+          <textarea id="piece-details" rows="2" placeholder="Fabric, stitching, brand..." class="w-full px-3.5 py-2 rounded-xl bg-canvas border border-borderSubtle text-xs focus:outline-none focus:border-ink"></textarea>
+        </div>
+        <div class="space-y-2">
+          <div class="flex items-center justify-between">
+            <label for="piece-photo-input" class="text-xs font-medium text-ink">Photos</label>
+            <span id="photo-counter" class="text-[11px] text-muted">0 / 5 photos</span>
+          </div>
+          <input id="piece-photo-input" type="file" accept="image/*" multiple class="block w-full text-xs text-muted file:mr-3 file:py-1.5 file:px-3 file:rounded-full file:border-0 file:text-xs file:font-medium file:bg-ink file:text-white hover:file:bg-neutral-800" />
+          <div id="modal-photo-previews" class="grid grid-cols-5 gap-2"></div>
+        </div>
+        <div class="flex justify-end gap-2 pt-2 border-t border-borderSubtle">
+          <button type="button" id="cancel-add-modal-btn" class="px-4 py-2 rounded-full border border-borderSubtle text-xs font-medium text-muted hover:text-ink">Cancel</button>
+          <button type="submit" class="px-5 py-2 rounded-full bg-ink text-white text-xs font-medium hover:bg-neutral-800">Save Piece</button>
+        </div>
+      </form>
+    </div>
+  </div>
+
+  <!-- ==================== ITEM DETAIL MODAL (CAROUSEL) ==================== -->
+  <div id="detail-modal" class="fixed inset-0 z-50 hidden items-center justify-center bg-black/45 backdrop-blur-sm p-4">
+    <div class="bg-surface border border-borderSubtle rounded-2xl w-full max-w-2xl max-h-[92vh] overflow-y-auto shadow-2xl">
+      <div class="sticky top-0 z-10 bg-surface border-b border-borderSubtle px-5 py-4 flex items-center justify-between">
+        <div id="detail-modal-header"></div>
+        <button id="close-detail-modal-btn" class="w-8 h-8 rounded-full hover:bg-canvas flex items-center justify-center text-muted hover:text-ink transition">
+          <svg class="w-4 h-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M18 6 6 18M6 6l12 12" /></svg>
+        </button>
+      </div>
+      <div id="detail-modal-body" class="p-5 space-y-5"></div>
+    </div>
+  </div>
+
+  <!-- Toast -->
+  <div id="toast" class="fixed bottom-5 left-1/2 -translate-x-1/2 z-[60] hidden px-4 py-2.5 rounded-full bg-ink text-white text-xs font-medium shadow-lg"></div>
+
+  <!-- Add Custom Category Modal -->
+  <div id="category-modal" class="fixed inset-0 z-50 hidden items-center justify-center bg-black/40 backdrop-blur-sm p-4">
+    <div class="bg-surface border border-borderSubtle rounded-2xl w-full max-w-sm shadow-2xl p-5 space-y-4">
+      <div class="flex items-center justify-between">
+        <h3 class="text-sm font-semibold text-ink">Add Custom Category</h3>
+        <button type="button" id="close-category-modal-btn" class="w-7 h-7 rounded-full hover:bg-canvas flex items-center justify-center text-muted hover:text-ink">×</button>
+      </div>
+      <form id="add-category-form" class="space-y-3">
+        <div>
+          <label for="new-category-name" class="block text-xs font-medium text-ink mb-1">Category Name</label>
+          <input id="new-category-name" required type="text" placeholder="e.g., Formal Wear, Gym, Lounge" class="w-full px-3.5 py-2 rounded-xl bg-canvas border border-borderSubtle text-xs focus:outline-none focus:border-ink" />
+        </div>
+        <div class="flex justify-end gap-2">
+          <button type="button" id="cancel-category-modal-btn" class="px-3.5 py-1.5 rounded-full border border-borderSubtle text-xs text-muted hover:text-ink">Cancel</button>
+          <button type="submit" class="px-4 py-1.5 rounded-full bg-ink text-white text-xs font-medium hover:bg-neutral-800">Add</button>
+        </div>
+      </form>
+    </div>
+  </div>
+
+  <!-- Admin Edit Account & 4-Digit OTP Modal -->
+  <div id="edit-account-modal" class="fixed inset-0 z-50 hidden items-center justify-center bg-black/45 backdrop-blur-sm p-4">
+    <div class="bg-surface border border-borderSubtle rounded-2xl w-full max-w-md shadow-2xl p-5 space-y-4">
+      <div class="flex items-center justify-between">
+        <h3 class="text-sm font-semibold text-ink">Edit Account &amp; Reset OTP</h3>
+        <button type="button" id="close-edit-account-btn" class="w-7 h-7 rounded-full hover:bg-canvas flex items-center justify-center text-muted hover:text-ink">×</button>
+      </div>
+      <form id="edit-account-form" class="space-y-3.5">
+        <input id="edit-acc-id" type="hidden" />
+        <div>
+          <label for="edit-acc-name" class="block text-xs font-medium text-ink mb-1">Display Name / Username</label>
+          <input id="edit-acc-name" required type="text" class="w-full px-3.5 py-2 rounded-xl bg-canvas border border-borderSubtle text-xs focus:outline-none focus:border-ink" />
+        </div>
+        <div>
+          <label for="edit-acc-password" class="block text-xs font-medium text-ink mb-1">Password <span class="text-muted font-normal">(leave blank to keep current)</span></label>
+          <input id="edit-acc-password" type="password" placeholder="Set new password..." class="w-full px-3.5 py-2 rounded-xl bg-canvas border border-borderSubtle text-xs focus:outline-none focus:border-ink" />
+        </div>
+        <label class="flex items-center gap-2 text-xs text-ink cursor-pointer select-none">
+          <input id="edit-acc-passwordless" type="checkbox" class="rounded border-borderSubtle" />
+          <span>Allow login without a password (passwordless)</span>
+        </label>
+
+        <div class="p-3.5 rounded-xl bg-canvas border border-borderSubtle space-y-2">
+          <div class="flex items-center justify-between gap-2">
+            <span class="text-xs font-semibold text-ink">4-Digit Reset OTP</span>
+            <button type="button" id="generate-otp-btn" class="px-3 py-1 rounded-full bg-warmSoft text-ink text-[11px] font-medium border border-warm/30 hover:opacity-90 transition">Generate OTP</button>
+          </div>
+          <div id="edit-acc-otp-display" class="text-center py-2 rounded-lg bg-surface border border-borderSubtle font-mono text-lg font-bold tracking-[0.35em] text-ink">----</div>
+          <p class="text-[10px] text-muted">Share this 4-digit code with the user so they can reset their password on the sign-in screen.</p>
+        </div>
+
+        <div class="flex justify-end gap-2 pt-2 border-t border-borderSubtle">
+          <button type="button" id="cancel-edit-account-btn" class="px-3.5 py-1.5 rounded-full border border-borderSubtle text-xs text-muted hover:text-ink">Cancel</button>
+          <button type="submit" class="px-4 py-1.5 rounded-full bg-ink text-white text-xs font-medium hover:bg-neutral-800">Save Changes</button>
+        </div>
+      </form>
+    </div>
+  </div>
+
+  <footer class="border-t border-borderSubtle mt-10 py-5 safe-bottom text-center text-[11px] text-muted">
+    ClosetLab &bull; Multi-photo local wardrobe, formality sorting &amp; capsule trip packing
+  </footer>
+
+  <!-- ==================== APPLICATION SCRIPT ==================== -->
+  <script>
+    // Paste your Supabase Project URL and Anon Public Key below for automatic cross-device sync
+    const DEFAULT_SUPABASE_URL = '';
+    const DEFAULT_SUPABASE_ANON_KEY = '';
+
+    const ACCOUNTS_KEY = 'closetlab_v2_accounts';
+    const ACTIVE_ACCOUNT_KEY = 'closetlab_v2_active_account';
+    const AUTH_SESSION_KEY = 'closetlab_v2_logged_in';
+    const AUTH_ADMIN_KEY = 'closetlab_v2_is_admin';
+    const SHARED_CLOUD_KEY = 'closetlab_v2_shared_cloud';
+    const INBOX_KEY = 'closetlab_v2_inbox';
+    const DEFAULT_CATEGORIES = ['Tops', 'Bottoms', 'Shoes', 'Outerwear', 'Accessories'];
+    const MAX_PHOTOS = 5;
+
+    const PRESET_ACCOUNTS = [
+      { id: 'didula', name: 'Didula', username: 'Didula', password: 'didula67', role: 'Admin' }
+    ];
+
+    const STARTER_ITEMS = [
+      {
+        id: 'starter-1',
+        name: 'White Heavyweight Tee',
+        category: 'Tops',
+        subtype: 'T-Shirt',
+        fit: 'Relaxed',
+        color: 'White',
+        vibe: 'Casual',
+        details: '240gsm combed cotton crew neck',
+        images: [],
+        primaryImageIndex: 0,
+        createdAt: Date.now() - 3000
+      },
+      {
+        id: 'starter-2',
+        name: 'Charcoal Straight Jeans',
+        category: 'Bottoms',
+        subtype: '',
+        fit: 'Straight',
+        color: 'Charcoal',
+        vibe: 'Casual, Smart-Casual',
+        details: 'Washed dark denim, everyday staple',
+        images: [],
+        primaryImageIndex: 0,
+        createdAt: Date.now() - 2000
+      },
+      {
+        id: 'starter-3',
+        name: 'Minimal White Sneakers',
+        category: 'Shoes',
+        subtype: '',
+        fit: '',
+        color: 'White',
+        vibe: 'Casual, Smart-Casual',
+        details: 'Clean leather low-top court sneakers',
+        images: [],
+        primaryImageIndex: 0,
+        createdAt: Date.now() - 1000
+      }
+    ];
+
+    let isAdminSession = localStorage.getItem(AUTH_ADMIN_KEY) === 'true';
+    let accounts = [];
+    let activeAccountId = '';
+    let STORAGE_KEYS = {};
+
+    const state = {
+      items: [],
+      outfits: [],
+      occasions: [],
+      trips: [],
+      categories: [...DEFAULT_CATEGORIES],
+      activeTab: 'closet',
+      activeCategory: 'All',
+      searchQuery: '',
+      builder: { top: null, bottom: null, shoes: null, outerwear: null, accessories: null },
+      savedFormalityFilter: 'All',
+      savedSort: 'newest',
+      occFilter: 'All',
+      occSort: 'date-asc',
+      activeTripId: null,
+      exportMode: 'text',
+      inbox: [],
+      inboxFilter: 'all'
+    };
+
+    let editingItemId = null;
+    let modalImages = [];
+    let modalPrimaryIdx = 0;
+
+    let sbClient = null;
+    let sbClientKey = '';
+    let currentAuthUser = null;
+    let autoPushTimer = null;
+
+    function escapeHtml(str) {
+      return String(str ?? '')
+        .replace(/&/g, '&amp;')
+        .replace(/</g, '&lt;')
+        .replace(/>/g, '&gt;')
+        .replace(/"/g, '&quot;')
+        .replace(/'/g, '&#39;');
+    }
+
+    let toastTimer = null;
+    function showToast(msg) {
+      const el = document.getElementById('toast');
+      if (!el) return;
+      el.textContent = msg;
+      el.classList.remove('hidden');
+      el.classList.add('toast-enter');
+      clearTimeout(toastTimer);
+      toastTimer = setTimeout(() => {
+        el.classList.add('hidden');
+        el.classList.remove('toast-enter');
+      }, 2600);
+    }
+
+    function setStorageKeysForAccount(accountId) {
+      STORAGE_KEYS = {
+        items: `closetlab_v2_${accountId}_items`,
+        outfits: `closetlab_v2_${accountId}_outfits`,
+        occasions: `closetlab_v2_${accountId}_occasions`,
+        trips: `closetlab_v2_${accountId}_trips`,
+        categories: `closetlab_v2_${accountId}_categories`,
+        cloud: `closetlab_v2_${accountId}_cloud`
+      };
+    }
+
+    function usernameToEmail(username) {
+      const clean = String(username || '').trim().toLowerCase().replace(/[^a-z0-9._-]/g, '');
+      return `${clean || 'user'}@closetlab.local`;
+    }
+
+    function getCloudConfig() {
+      let shared = { url: DEFAULT_SUPABASE_URL, key: DEFAULT_SUPABASE_ANON_KEY };
+      try {
+        const s = JSON.parse(localStorage.getItem(SHARED_CLOUD_KEY));
+        if (s) {
+          if (s.url) shared.url = s.url;
+          if (s.key) shared.key = s.key;
+        }
+      } catch {}
+
+      let local = {};
+      try {
+        local = JSON.parse(localStorage.getItem(STORAGE_KEYS.cloud)) || {};
+      } catch {}
+
+      return {
+        url: (local.url || shared.url || DEFAULT_SUPABASE_URL || '').trim().replace(/\/+$/, ''),
+        key: (local.key || shared.key || DEFAULT_SUPABASE_ANON_KEY || '').trim(),
+        closetId: (local.closetId || `closet-${activeAccountId || 'didula'}`).trim()
+      };
+    }
+
+    function getSupabaseClient() {
+      const cfg = getCloudConfig();
+      if (!cfg.url || !cfg.key || !window.supabase?.createClient) return null;
+      const cacheKey = `${cfg.url}|${cfg.key}`;
+      if (!sbClient || sbClientKey !== cacheKey) {
+        sbClient = window.supabase.createClient(cfg.url, cfg.key);
+        sbClientKey = cacheKey;
+      }
+      return sbClient;
+    }
+
+    function updateCloudBadge(text, ok) {
+      const badge = document.getElementById('cloud-status-badge');
+      if (!badge) return;
+      badge.textContent = text;
+      badge.className = ok
+        ? 'px-2.5 py-1 rounded-full text-[10px] font-medium border bg-emerald-50 border-emerald-200 text-emerald-700'
+        : 'px-2.5 py-1 rounded-full text-[10px] font-medium border bg-canvas border-borderSubtle text-muted';
+    }
+
+    function loadCloudConfig() {
+      const cfg = getCloudConfig();
+      const urlEl = document.getElementById('sb-url');
+      const keyEl = document.getElementById('sb-key');
+      const idEl = document.getElementById('sb-closet-id');
+      if (urlEl) urlEl.value = cfg.url;
+      if (keyEl) keyEl.value = cfg.key;
+      if (idEl) idEl.value = cfg.closetId;
+      if (cfg.url && cfg.key) updateCloudBadge('Configured', true);
+      else updateCloudBadge('Not Connected', false);
+    }
+
+    function saveCloudConfig() {
+      const url = (document.getElementById('sb-url')?.value || '').trim().replace(/\/+$/, '');
+      const key = (document.getElementById('sb-key')?.value || '').trim();
+      const closetId = (document.getElementById('sb-closet-id')?.value || `closet-${activeAccountId}`).trim();
+      if (!url || !key || !closetId) {
+        showToast('Please fill in Supabase URL, Key, and Closet ID');
+        return null;
+      }
+      localStorage.setItem(SHARED_CLOUD_KEY, JSON.stringify({ url, key }));
+      localStorage.setItem(STORAGE_KEYS.cloud, JSON.stringify({ url, key, closetId }));
+      sbClient = null;
+      updateCloudBadge('Saved', true);
+      showToast('Cloud config saved!');
+      return { url, key, closetId };
+    }
+
+    function scheduleAutoPush() {
+      const cfg = getCloudConfig();
+      if (!cfg.url || !cfg.key) return;
+      if (!currentAuthUser && activeAccountId !== 'didula') return;
+      clearTimeout(autoPushTimer);
+      autoPushTimer = setTimeout(() => {
+        pushToCloud(true);
+      }, 1000);
+    }
+
+    async function pushToCloud(silent = false) {
+      const cfg = getCloudConfig();
+      if (!cfg.url || !cfg.key) {
+        if (!silent) showToast('Configure Supabase URL & Key first');
+        return;
+      }
+      const client = getSupabaseClient();
+      if (!client) return;
+      updateCloudBadge('Pushing...', false);
+      try {
+        const { data: sessionData } = await client.auth.getSession();
+        const user = sessionData?.session?.user || currentAuthUser;
+        const payload = {
+          id: cfg.closetId,
+          data: {
+            items: state.items,
+            outfits: state.outfits,
+            occasions: state.occasions,
+            trips: state.trips,
+            categories: state.categories,
+            updatedAt: Date.now()
+          }
+        };
+        if (user?.id) payload.user_id = user.id;
+
+        const { error } = await client.from('closet_sync').upsert(payload, { onConflict: 'id' });
+        if (error) throw error;
+        updateCloudBadge('Synced ↑', true);
+        if (!silent) showToast('Wardrobe pushed to cloud!');
+      } catch (err) {
+        updateCloudBadge('Push Failed', false);
+        if (!silent) showToast(`Cloud push failed: ${err.message || err}`);
+      }
+    }
+
+    async function pullFromCloud(silent = false) {
+      const cfg = getCloudConfig();
+      if (!cfg.url || !cfg.key) {
+        if (!silent) showToast('Configure Supabase URL & Key first');
+        return;
+      }
+      const client = getSupabaseClient();
+      if (!client) return;
+      updateCloudBadge('Pulling...', false);
+      try {
+        const { data: rows, error } = await client
+          .from('closet_sync')
+          .select('data')
+          .eq('id', cfg.closetId)
+          .limit(1);
+        if (error) throw error;
+        if (!Array.isArray(rows) || !rows.length || !rows[0].data) {
+          updateCloudBadge('No Cloud Data', false);
+          if (!silent) showToast('No cloud backup found for this Closet ID yet');
+          return;
+        }
+        const d = rows[0].data;
+        state.items = Array.isArray(d.items) ? d.items : [];
+        state.outfits = Array.isArray(d.outfits) ? d.outfits : [];
+        state.occasions = Array.isArray(d.occasions) ? d.occasions : [];
+        state.trips = Array.isArray(d.trips) ? d.trips : [];
+        state.categories = Array.isArray(d.categories) && d.categories.length ? d.categories : [...DEFAULT_CATEGORIES];
+
+        persist(STORAGE_KEYS.items, state.items, true);
+        persist(STORAGE_KEYS.outfits, state.outfits, true);
+        persist(STORAGE_KEYS.occasions, state.occasions, true);
+        persist(STORAGE_KEYS.trips, state.trips, true);
+        persist(STORAGE_KEYS.categories, state.categories, true);
+
+        updateCounts();
+        renderCategoriesUI();
+        renderCloset();
+        renderBuilder();
+        renderSavedOutfits();
+        renderOccasions();
+        renderTrips();
+        if (state.activeTab === 'export') renderExport();
+
+        updateCloudBadge('Synced ↓', true);
+        if (!silent) showToast('Wardrobe pulled from cloud!');
+      } catch (err) {
+        updateCloudBadge('Pull Failed', false);
+        if (!silent) showToast(`Cloud pull failed: ${err.message || err}`);
+      }
+    }
+
+    function persist(key, value, skipAutoPush = false) {
+      try {
+        localStorage.setItem(key, JSON.stringify(value));
+      } catch {
+        showToast('Storage almost full — try fewer/smaller photos');
+      }
+      updateCounts();
+      if (!skipAutoPush) scheduleAutoPush();
+    }
+
+    function loadAll() {
+      const read = (k, fallback) => {
+        try {
+          const raw = localStorage.getItem(k);
+          return raw ? JSON.parse(raw) : fallback;
+        } catch {
+          return fallback;
+        }
+      };
+
+      const savedItems = read(STORAGE_KEYS.items, null);
+      if (Array.isArray(savedItems)) {
+        state.items = savedItems;
+      } else {
+        state.items = activeAccountId === 'didula' ? JSON.parse(JSON.stringify(STARTER_ITEMS)) : [];
+        localStorage.setItem(STORAGE_KEYS.items, JSON.stringify(state.items));
+      }
+
+      state.outfits = read(STORAGE_KEYS.outfits, []);
+      state.occasions = read(STORAGE_KEYS.occasions, []);
+      state.trips = read(STORAGE_KEYS.trips, []);
+      const savedCats = read(STORAGE_KEYS.categories, null);
+      state.categories = Array.isArray(savedCats) && savedCats.length ? savedCats : [...DEFAULT_CATEGORIES];
+      if (!state.activeTripId && state.trips.length) state.activeTripId = state.trips[0].id;
+    }
+
+    function updateCounts() {
+      const piecesCount = state.items.length;
+      const outfitsCount = state.outfits.length;
+      const setTxt = (id, val) => { const el = document.getElementById(id); if (el) el.textContent = String(val); };
+      setTxt('total-pieces-count', piecesCount);
+      setTxt('sidebar-pieces-count', piecesCount);
+      setTxt('sidebar-outfits-count', outfitsCount);
+      setTxt('saved-count-sidebar', outfitsCount);
+      setTxt('saved-count-desktop', outfitsCount);
+      updateInboxBadges();
+    }
+
+    function loadInbox() {
+      try {
+        const raw = JSON.parse(localStorage.getItem(INBOX_KEY));
+        state.inbox = Array.isArray(raw) ? raw : [];
+      } catch {
+        state.inbox = [];
+      }
+      updateInboxBadges();
+    }
+
+    function saveInbox() {
+      localStorage.setItem(INBOX_KEY, JSON.stringify(state.inbox));
+      updateInboxBadges();
+    }
+
+    function updateInboxBadges() {
+      const unread = state.inbox.filter(m => !m.read).length;
+      ['inbox-unread-sidebar', 'inbox-unread-desktop'].forEach(id => {
+        const el = document.getElementById(id);
+        if (!el) return;
+        el.textContent = String(unread);
+        el.classList.toggle('hidden', unread === 0);
+      });
+    }
+
+    function addInboxMessage({ fromAccountId, fromName, subject, message, type = 'query' }) {
+      state.inbox.unshift({
+        id: 'msg-' + Date.now() + '-' + Math.random().toString(36).slice(2, 6),
+        fromAccountId: fromAccountId || 'guest',
+        fromName: fromName || 'Guest',
+        subject: subject || 'General Query',
+        message: message || '',
+        type,
+        read: false,
+        reply: '',
+        createdAt: Date.now()
+      });
+      saveInbox();
+    }
+
+    function renderInbox() {
+      const listEl = document.getElementById('admin-inbox-list');
+      const emptyEl = document.getElementById('admin-inbox-empty');
+      if (!listEl || !emptyEl) return;
+
+      const list = state.inbox.filter(m => state.inboxFilter === 'all' || !m.read);
+      if (!list.length) {
+        listEl.innerHTML = '';
+        emptyEl.classList.remove('hidden');
+        return;
+      }
+      emptyEl.classList.add('hidden');
+      listEl.innerHTML = list.map(m => {
+        const dateStr = new Date(m.createdAt).toLocaleString();
+        const linkedAcc = accounts.find(a => a.id === m.fromAccountId || (a.username || a.name).toLowerCase() === String(m.fromName || '').toLowerCase());
+        return `
+          <div class="bg-surface border ${m.read ? 'border-borderSubtle' : 'border-warm'} rounded-2xl p-4 space-y-3">
+            <div class="flex items-start justify-between gap-2">
+              <div class="min-w-0">
+                <div class="flex items-center gap-2 flex-wrap">
+                  <p class="text-xs font-semibold text-ink">${escapeHtml(m.subject)}</p>
+                  ${!m.read ? `<span class="px-2 py-0.5 rounded-full bg-warm text-white text-[9px] font-semibold">Unread</span>` : ''}
+                  ${m.type === 'otp-request' ? `<span class="px-2 py-0.5 rounded-full bg-warmSoft text-ink text-[9px] font-medium border border-warm/30">OTP Request</span>` : ''}
+                </div>
+                <p class="text-[11px] text-muted mt-0.5">From <span class="font-medium text-ink">${escapeHtml(m.fromName)}</span> &bull; ${escapeHtml(dateStr)}</p>
+              </div>
+              <div class="flex items-center gap-1.5 shrink-0">
+                ${!m.read ? `<button type="button" data-mark-read="${escapeHtml(m.id)}" class="px-2.5 py-1 rounded-full border border-borderSubtle text-[10px] font-medium text-ink hover:bg-canvas">Mark Read</button>` : ''}
+                <button type="button" data-del-msg="${escapeHtml(m.id)}" class="px-2 py-1 text-xs text-muted hover:text-red-600">×</button>
+              </div>
+            </div>
+            <p class="text-xs text-ink bg-canvas p-3 rounded-xl border border-borderSubtle whitespace-pre-wrap">${escapeHtml(m.message)}</p>
+            ${m.reply ? `<div class="p-3 rounded-xl bg-warmSoft/60 border border-warm/25 text-xs"><span class="font-semibold text-ink">Admin Reply:</span> ${escapeHtml(m.reply)}</div>` : ''}
+            <div class="flex flex-wrap items-center gap-2 pt-1">
+              <input type="text" data-reply-input="${escapeHtml(m.id)}" value="${escapeHtml(m.reply || '')}" placeholder="Write a reply..." class="flex-1 min-w-[180px] px-3 py-1.5 rounded-xl bg-canvas border border-borderSubtle text-xs focus:outline-none focus:border-ink" />
+              <button type="button" data-send-reply="${escapeHtml(m.id)}" class="px-3.5 py-1.5 rounded-full bg-ink text-white text-[11px] font-medium hover:bg-neutral-800">Save Reply</button>
+              ${linkedAcc && linkedAcc.id !== 'didula' ? `<button type="button" data-quick-otp="${escapeHtml(linkedAcc.id)}" class="px-3.5 py-1.5 rounded-full bg-warmSoft text-ink text-[11px] font-medium border border-warm/30">Set 4-Digit OTP</button>` : ''}
+            </div>
+          </div>
+        `;
+      }).join('');
+
+      listEl.querySelectorAll('[data-mark-read]').forEach(b => b.addEventListener('click', () => {
+        const msg = state.inbox.find(x => x.id === b.dataset.markRead);
+        if (msg) { msg.read = true; saveInbox(); renderInbox(); }
+      }));
+      listEl.querySelectorAll('[data-del-msg]').forEach(b => b.addEventListener('click', () => {
+        state.inbox = state.inbox.filter(x => x.id !== b.dataset.delMsg);
+        saveInbox();
+        renderInbox();
+        showToast('Message deleted');
+      }));
+      listEl.querySelectorAll('[data-send-reply]').forEach(b => b.addEventListener('click', () => {
+        const id = b.dataset.sendReply;
+        const msg = state.inbox.find(x => x.id === id);
+        const inp = listEl.querySelector(`[data-reply-input="${id}"]`);
+        if (msg && inp) {
+          msg.reply = inp.value.trim();
+          msg.read = true;
+          saveInbox();
+          renderInbox();
+          showToast('Reply saved');
+        }
+      }));
+      listEl.querySelectorAll('[data-quick-otp]').forEach(b => b.addEventListener('click', () => {
+        openEditAccountModal(b.dataset.quickOtp);
+      }));
+    }
+
+    function renderUserQueries() {
+      const listEl = document.getElementById('user-queries-list');
+      if (!listEl) return;
+      const mine = state.inbox.filter(m => m.fromAccountId === activeAccountId);
+      if (!mine.length) {
+        listEl.innerHTML = `<div class="py-10 text-center bg-surface border border-dashed border-borderSubtle rounded-2xl text-xs text-muted">You haven't sent any messages yet.</div>`;
+        return;
+      }
+      listEl.innerHTML = mine.map(m => `
+        <div class="bg-surface border border-borderSubtle rounded-2xl p-4 space-y-2">
+          <div class="flex items-center justify-between gap-2">
+            <p class="text-xs font-semibold text-ink">${escapeHtml(m.subject)}</p>
+            <span class="text-[10px] text-muted">${escapeHtml(new Date(m.createdAt).toLocaleDateString())}</span>
+          </div>
+          <p class="text-xs text-muted whitespace-pre-wrap">${escapeHtml(m.message)}</p>
+          ${m.reply
+            ? `<div class="p-3 rounded-xl bg-warmSoft/70 border border-warm/30 text-xs text-ink"><span class="font-semibold">Admin Reply:</span> ${escapeHtml(m.reply)}</div>`
+            : `<p class="text-[10px] text-muted italic">Waiting for Admin reply...</p>`
+          }
+        </div>
+      `).join('');
+    }
+
+    function generateAccountOtp(accountId) {
+      const acc = accounts.find(a => a.id === accountId);
+      if (!acc) return '';
+      const otp = String(Math.floor(1000 + Math.random() * 9000));
+      acc.resetOtp = otp;
+      localStorage.setItem(ACCOUNTS_KEY, JSON.stringify(accounts));
+      const disp = document.getElementById('edit-acc-otp-display');
+      if (disp && document.getElementById('edit-acc-id')?.value === accountId) {
+        disp.textContent = otp;
+      }
+      renderAccountsUI();
+      showToast(`Generated 4-digit OTP: ${otp}`);
+      return otp;
+    }
+
+    function openEditAccountModal(id) {
+      if (!isAdminSession) return;
+      const acc = accounts.find(a => a.id === id);
+      const modal = document.getElementById('edit-account-modal');
+      if (!acc || !modal) return;
+      document.getElementById('edit-acc-id').value = acc.id;
+      document.getElementById('edit-acc-name').value = acc.name || acc.username || '';
+      document.getElementById('edit-acc-password').value = '';
+      document.getElementById('edit-acc-passwordless').checked = Boolean(acc.passwordless);
+      document.getElementById('edit-acc-otp-display').textContent = acc.resetOtp || '----';
+      modal.classList.remove('hidden');
+      modal.classList.add('flex');
+    }
+
+    function closeEditAccountModal() {
+      const modal = document.getElementById('edit-account-modal');
+      if (!modal) return;
+      modal.classList.add('hidden');
+      modal.classList.remove('flex');
+    }
+
+    function deleteAccount(id) {
+      if (!isAdminSession) return;
+      if (PRESET_ACCOUNTS.some(p => p.id === id)) return;
+      accounts = accounts.filter(a => a.id !== id);
+      localStorage.setItem(ACCOUNTS_KEY, JSON.stringify(accounts));
+      ['items', 'outfits', 'occasions', 'trips', 'categories', 'cloud'].forEach(k => {
+        localStorage.removeItem(`closetlab_v2_${id}_${k}`);
+      });
+      if (activeAccountId === id) switchAccount('didula');
+      else renderAccountsUI();
+      showToast('Account removed');
+    }
+
+    function switchTab(tab) {
+      // Restrict Export & Sync and Admin Inbox strictly to the Admin account
+      if (!isAdminSession && (tab === 'export' || tab === 'inbox')) {
+        tab = 'closet';
+      }
+      state.activeTab = tab;
+      ['closet', 'builder', 'creator', 'saved', 'occasions', 'packing', 'query', 'inbox', 'export'].forEach(t => {
+        const sec = document.getElementById(`tab-${t}`);
+        if (sec) sec.classList.toggle('hidden', t !== tab);
+      });
+      document.querySelectorAll('.tab-btn').forEach(btn => {
+        const isMatch = btn.dataset.tab === tab;
+        btn.classList.toggle('bg-ink', isMatch);
+        btn.classList.toggle('text-white', isMatch);
+        btn.classList.toggle('text-muted', !isMatch);
+      });
+
+      if (tab === 'closet') renderCloset();
+      else if (tab === 'builder') renderBuilder();
+      else if (tab === 'creator') { populateCreatorAnchor(); generateSmartSuggestions(); }
+      else if (tab === 'saved') renderSavedOutfits();
+      else if (tab === 'occasions') renderOccasions();
+      else if (tab === 'packing') renderTrips();
+      else if (tab === 'query') renderUserQueries();
+      else if (tab === 'inbox') renderInbox();
+      else if (tab === 'export') { renderAccountsUI(); loadCloudConfig(); renderExport(); }
+    }
+
+    function getPrimaryImage(item) {
+      if (!item || !Array.isArray(item.images) || !item.images.length) return '';
+      const idx = Math.min(item.primaryImageIndex || 0, item.images.length - 1);
+      return item.images[idx] || item.images[0] || '';
+    }
+
+    function renderCategoriesUI() {
+      const filtersEl = document.getElementById('category-filters');
+      const selectEl = document.getElementById('piece-category');
+      const allCats = ['All', ...state.categories];
+
+      if (filtersEl) {
+        filtersEl.innerHTML = allCats.map(cat => {
+          const active = state.activeCategory === cat;
+          return `<button type="button" data-cat="${escapeHtml(cat)}" class="px-3.5 py-1.5 rounded-full text-xs font-medium shrink-0 border transition ${active ? 'bg-ink text-white border-ink' : 'bg-surface text-muted border-borderSubtle hover:text-ink'}">${escapeHtml(cat)}</button>`;
+        }).join('');
+        filtersEl.querySelectorAll('[data-cat]').forEach(btn => {
+          btn.addEventListener('click', () => {
+            state.activeCategory = btn.dataset.cat;
+            renderCategoriesUI();
+            renderCloset();
+          });
+        });
+      }
+
+      if (selectEl) {
+        const prev = selectEl.value;
+        selectEl.innerHTML = state.categories.map(c => `<option value="${escapeHtml(c)}">${escapeHtml(c)}</option>`).join('');
+        if (prev && state.categories.includes(prev)) selectEl.value = prev;
+      }
+    }
+
+    function renderCloset() {
+      const grid = document.getElementById('closet-grid');
+      const empty = document.getElementById('closet-empty-state');
+      if (!grid || !empty) return;
+
+      const q = (state.searchQuery || '').trim().toLowerCase();
+      const filtered = state.items.filter(item => {
+        const catOk = state.activeCategory === 'All' || item.category === state.activeCategory;
+        const text = `${item.name} ${item.category} ${item.subtype || ''} ${item.color} ${item.fit} ${item.vibe} ${item.details}`.toLowerCase();
+        return catOk && (!q || text.includes(q));
+      });
+
+      if (!filtered.length) {
+        grid.innerHTML = '';
+        empty.classList.remove('hidden');
+        return;
+      }
+
+      empty.classList.add('hidden');
+      grid.innerHTML = filtered.map(item => {
+        const img = getPrimaryImage(item);
+        return `
+          <div data-open-item="${escapeHtml(item.id)}" class="wardrobe-card cursor-pointer bg-surface border border-borderSubtle rounded-2xl overflow-hidden flex flex-col">
+            <div class="aspect-[4/5] bg-canvas relative flex items-center justify-center overflow-hidden">
+              ${img
+                ? `<img src="${img}" alt="${escapeHtml(item.name)}" class="w-full h-full object-cover" />`
+                : `<div class="text-center px-3 text-muted"><div class="text-2xl mb-1">👕</div><p class="text-[10px]">${escapeHtml(item.color || item.category)}</p></div>`
+              }
+              <span class="absolute top-2 left-2 px-2 py-0.5 rounded-full bg-surface/90 backdrop-blur text-[10px] font-medium text-ink border border-borderSubtle">${escapeHtml(item.category)}</span>
+            </div>
+            <div class="p-3 space-y-1 flex-1 flex flex-col justify-between">
+              <div>
+                <p class="text-xs font-semibold text-ink truncate">${escapeHtml(item.name)}</p>
+                <p class="text-[11px] text-muted truncate">${escapeHtml(item.color)}${item.fit ? ' • ' + escapeHtml(item.fit) : ''}</p>
+              </div>
+              ${item.vibe ? `<p class="text-[10px] text-warm font-medium truncate">${escapeHtml(item.vibe)}</p>` : ''}
+            </div>
+          </div>
+        `;
+      }).join('');
+
+      grid.querySelectorAll('[data-open-item]').forEach(card => {
+        card.addEventListener('click', () => openDetailModal(card.dataset.openItem));
+      });
+    }
+
+    function getFitOptionsForCategory(category) {
+      const c = String(category || '').toLowerCase();
+      if (c.includes('shoe') || c.includes('sneaker') || c.includes('boot') || c.includes('footwear')) return [];
+      if (c.includes('accessor') || c.includes('bag') || c.includes('hat') || c.includes('watch') || c.includes('jewel') || c.includes('belt')) return [];
+      if (c.includes('top') || c.includes('shirt') || c.includes('tee')) {
+        return ['Regular', 'Slim', 'Relaxed', 'Oversized', 'Boxy', 'Tailored', 'Cropped'];
+      }
+      if (c.includes('bottom') || c.includes('pant') || c.includes('jean') || c.includes('short') || c.includes('trouser')) {
+        return ['Straight', 'Slim', 'Relaxed', 'Baggy', 'Tapered', 'Wide-Leg', 'Tailored', 'Skinny'];
+      }
+      if (c.includes('outer') || c.includes('jacket') || c.includes('coat') || c.includes('hoodie')) {
+        return ['Regular', 'Relaxed', 'Oversized', 'Structured', 'Tailored', 'Cropped'];
+      }
+      return ['Regular', 'Slim', 'Relaxed', 'Oversized', 'Straight', 'Tailored', 'N/A'];
+    }
+
+    function toggleSubtypeField(preferredFit = null) {
+      const cat = document.getElementById('piece-category')?.value || '';
+      const subtypeWrap = document.getElementById('piece-subtype-wrap');
+      if (subtypeWrap) subtypeWrap.classList.toggle('hidden', cat !== 'Tops');
+
+      const fitWrap = document.getElementById('piece-fit-wrap');
+      const catWrap = document.getElementById('piece-category-wrap');
+      const fitSelect = document.getElementById('piece-fit');
+      const options = getFitOptionsForCategory(cat);
+
+      if (!options.length) {
+        fitWrap?.classList.add('hidden');
+        catWrap?.classList.add('col-span-2');
+        if (fitSelect) fitSelect.innerHTML = '';
+        return;
+      }
+
+      fitWrap?.classList.remove('hidden');
+      catWrap?.classList.remove('col-span-2');
+      if (fitSelect) {
+        const current = typeof preferredFit === 'string' && preferredFit ? preferredFit : fitSelect.value;
+        const list = current && !options.includes(current) ? [current, ...options] : options;
+        fitSelect.innerHTML = list.map(opt => `<option value="${escapeHtml(opt)}">${escapeHtml(opt)}</option>`).join('');
+        fitSelect.value = current && list.includes(current) ? current : list[0];
+      }
+    }
+
+    function openAddModal(itemId = null) {
+      editingItemId = itemId;
+      const modal = document.getElementById('add-modal');
+      const form = document.getElementById('add-piece-form');
+      const title = document.getElementById('modal-title');
+      if (!modal || !form) return;
+
+      renderCategoriesUI();
+      form.reset();
+
+      let initialFit = null;
+      if (itemId) {
+        const item = state.items.find(i => i.id === itemId);
+        if (!item) return;
+        if (title) title.textContent = 'Edit Clothing Piece';
+        document.getElementById('piece-name').value = item.name || '';
+        document.getElementById('piece-category').value = item.category || state.categories[0];
+        initialFit = item.fit || '';
+        document.getElementById('piece-subtype').value = item.subtype || '';
+        document.getElementById('piece-color').value = item.color || '';
+        document.getElementById('piece-vibe').value = item.vibe || '';
+        document.getElementById('piece-details').value = item.details || '';
+        modalImages = Array.isArray(item.images) ? [...item.images] : [];
+        modalPrimaryIdx = item.primaryImageIndex || 0;
+      } else {
+        if (title) title.textContent = 'Add Clothing Piece';
+        modalImages = [];
+        modalPrimaryIdx = 0;
+      }
+
+      toggleSubtypeField(initialFit);
+      renderModalPhotos();
+      modal.classList.remove('hidden');
+      modal.classList.add('flex');
+    }
+
+    function closeAddModal() {
+      const modal = document.getElementById('add-modal');
+      if (!modal) return;
+      modal.classList.add('hidden');
+      modal.classList.remove('flex');
+      editingItemId = null;
+    }
+
+    function renderModalPhotos() {
+      const wrap = document.getElementById('modal-photo-previews');
+      const counter = document.getElementById('photo-counter');
+      if (counter) counter.textContent = `${modalImages.length} / ${MAX_PHOTOS} photos`;
+      if (!wrap) return;
+      wrap.innerHTML = modalImages.map((src, idx) => `
+        <div class="relative aspect-square rounded-xl overflow-hidden border ${idx === modalPrimaryIdx ? 'border-ink ring-2 ring-ink/30' : 'border-borderSubtle'}">
+          <img src="${src}" class="w-full h-full object-cover cursor-pointer" data-primary-idx="${idx}" title="Set as cover" />
+          <button type="button" data-rm-idx="${idx}" class="absolute top-1 right-1 w-5 h-5 rounded-full bg-black/70 text-white text-[10px] flex items-center justify-center">×</button>
+        </div>
+      `).join('');
+      wrap.querySelectorAll('[data-primary-idx]').forEach(img => {
+        img.addEventListener('click', () => {
+          modalPrimaryIdx = parseInt(img.dataset.primaryIdx, 10) || 0;
+          renderModalPhotos();
+        });
+      });
+      wrap.querySelectorAll('[data-rm-idx]').forEach(btn => {
+        btn.addEventListener('click', () => {
+          const i = parseInt(btn.dataset.rmIdx, 10);
+          modalImages.splice(i, 1);
+          if (modalPrimaryIdx >= modalImages.length) modalPrimaryIdx = 0;
+          renderModalPhotos();
+        });
+      });
+    }
+
+    function compressImage(file) {
+      return new Promise((resolve, reject) => {
+        const reader = new FileReader();
+        reader.onload = () => {
+          const img = new Image();
+          img.onload = () => {
+            const maxDim = 720;
+            let { width, height } = img;
+            if (width > height && width > maxDim) {
+              height = Math.round((height * maxDim) / width);
+              width = maxDim;
+            } else if (height > maxDim) {
+              width = Math.round((width * maxDim) / height);
+              height = maxDim;
+            }
+            const canvas = document.createElement('canvas');
+            canvas.width = width;
+            canvas.height = height;
+            canvas.getContext('2d').drawImage(img, 0, 0, width, height);
+            resolve(canvas.toDataURL('image/jpeg', 0.72));
+          };
+          img.onerror = reject;
+          img.src = reader.result;
+        };
+        reader.onerror = reject;
+        reader.readAsDataURL(file);
+      });
+    }
+
+    function openDetailModal(itemId) {
+      const item = state.items.find(i => i.id === itemId);
+      const modal = document.getElementById('detail-modal');
+      const header = document.getElementById('detail-modal-header');
+      const body = document.getElementById('detail-modal-body');
+      if (!item || !modal || !header || !body) return;
+
+      header.innerHTML = `
+        <h3 class="text-sm font-semibold text-ink">${escapeHtml(item.name)}</h3>
+        <p class="text-[11px] text-muted">${escapeHtml(item.category)}${item.subtype ? ' • ' + escapeHtml(item.subtype) : ''}</p>
+      `;
+
+      const imgs = Array.isArray(item.images) && item.images.length ? item.images : [];
+      const showFit = Boolean(item.fit && getFitOptionsForCategory(item.category).length > 0);
+      body.innerHTML = `
+        ${imgs.length
+          ? `<div class="grid grid-cols-1 sm:grid-cols-2 gap-2.5">${imgs.map(s => `<img src="${s}" class="w-full aspect-[4/5] object-cover rounded-xl border border-borderSubtle" />`).join('')}</div>`
+          : `<div class="h-44 rounded-xl bg-canvas border border-borderSubtle flex items-center justify-center text-xs text-muted">No photos added yet</div>`
+        }
+        <div class="grid grid-cols-2 ${showFit ? 'sm:grid-cols-3' : ''} gap-2.5 text-xs">
+          <div class="p-3 rounded-xl bg-canvas border border-borderSubtle"><p class="text-[10px] text-muted">Color</p><p class="font-medium text-ink">${escapeHtml(item.color || '—')}</p></div>
+          ${showFit ? `<div class="p-3 rounded-xl bg-canvas border border-borderSubtle"><p class="text-[10px] text-muted">Fit</p><p class="font-medium text-ink">${escapeHtml(item.fit)}</p></div>` : ''}
+          <div class="p-3 rounded-xl bg-canvas border border-borderSubtle ${showFit ? 'col-span-2 sm:col-span-1' : ''}"><p class="text-[10px] text-muted">Vibe</p><p class="font-medium text-ink">${escapeHtml(item.vibe || '—')}</p></div>
+        </div>
+        ${item.details ? `<p class="text-xs text-muted bg-canvas p-3.5 rounded-xl border border-borderSubtle">${escapeHtml(item.details)}</p>` : ''}
+        <div class="flex flex-wrap justify-between gap-2 pt-2 border-t border-borderSubtle">
+          <button type="button" id="detail-delete-btn" class="px-3.5 py-2 rounded-full border border-red-200 text-red-600 text-xs font-medium hover:bg-red-50 transition">Delete Piece</button>
+          <div class="flex gap-2">
+            <button type="button" id="detail-builder-btn" class="px-3.5 py-2 rounded-full bg-warmSoft text-ink text-xs font-medium border border-warm/30">Use in Builder</button>
+            <button type="button" id="detail-edit-btn" class="px-4 py-2 rounded-full bg-ink text-white text-xs font-medium hover:bg-neutral-800">Edit</button>
+          </div>
+        </div>
+      `;
+
+      document.getElementById('detail-edit-btn')?.addEventListener('click', () => {
+        closeDetailModal();
+        openAddModal(item.id);
+      });
+      document.getElementById('detail-builder-btn')?.addEventListener('click', () => {
+        const slot = slotForCategory(item.category);
+        state.builder[slot] = item.id;
+        closeDetailModal();
+        switchTab('builder');
+      });
+      document.getElementById('detail-delete-btn')?.addEventListener('click', () => {
+        state.items = state.items.filter(i => i.id !== item.id);
+        persist(STORAGE_KEYS.items, state.items);
+        closeDetailModal();
+        renderCloset();
+        showToast('Piece deleted');
+      });
+
+      modal.classList.remove('hidden');
+      modal.classList.add('flex');
+    }
+
+    function closeDetailModal() {
+      const modal = document.getElementById('detail-modal');
+      if (!modal) return;
+      modal.classList.add('hidden');
+      modal.classList.remove('flex');
+    }
+
+    function slotForCategory(cat) {
+      const c = String(cat || '').toLowerCase();
+      if (c.includes('top') || c.includes('shirt') || c.includes('tee')) return 'top';
+      if (c.includes('bottom') || c.includes('pant') || c.includes('jean') || c.includes('short')) return 'bottom';
+      if (c.includes('shoe') || c.includes('sneaker') || c.includes('boot')) return 'shoes';
+      if (c.includes('outer') || c.includes('jacket') || c.includes('coat') || c.includes('hoodie')) return 'outerwear';
+      return 'accessories';
+    }
+
+    function normalizeColorFamily(color) {
+      const c = String(color || '').toLowerCase();
+      if (/white|cream|ivory|ecru|off-white/.test(c)) return 'white';
+      if (/black|charcoal|onyx|noir/.test(c)) return 'black';
+      if (/gray|grey|slate|silver|ash/.test(c)) return 'grey';
+      if (/navy|blue|denim|indigo|cobalt/.test(c)) return 'blue';
+      if (/beige|tan|khaki|camel|brown|taupe|sand|olive/.test(c)) return 'earth';
+      if (/green|sage|forest|emerald/.test(c)) return 'green';
+      if (/red|burgundy|maroon|wine|rust/.test(c)) return 'red';
+      return c.split(/\s+/)[0] || 'other';
+    }
+
+    function setCheckStatus(elId, pass, label, desc) {
+      const el = document.getElementById(elId);
+      if (!el) return;
+      const pill = el.querySelector('.status-pill');
+      const descEl = el.querySelector('.check-desc');
+      if (descEl && desc) descEl.textContent = desc;
+      if (pill) {
+        pill.textContent = label;
+        pill.className = pass === null
+          ? 'status-pill text-[10px] font-medium px-2 py-0.5 rounded-full border bg-white text-muted border-borderSubtle'
+          : pass
+            ? 'status-pill text-[10px] font-medium px-2 py-0.5 rounded-full border bg-emerald-50 text-emerald-700 border-emerald-200'
+            : 'status-pill text-[10px] font-medium px-2 py-0.5 rounded-full border bg-amber-50 text-amber-700 border-amber-200';
+      }
+    }
+
+    function evaluateBuilderRules() {
+      const selected = Object.values(state.builder).map(id => state.items.find(i => i.id === id)).filter(Boolean);
+      const badge = document.getElementById('overall-score-badge');
+      if (!selected.length) {
+        if (badge) badge.textContent = 'Select items to check';
+        setCheckStatus('check-color', null, 'Waiting', 'Keep outfits to 3 color families or fewer.');
+        setCheckStatus('check-ratio', null, 'Waiting', 'Balance dominant neutral, secondary piece, and accent.');
+        setCheckStatus('check-sandwich', null, 'Waiting', 'Match your shoes to your top or outerwear color.');
+        setCheckStatus('check-third', null, 'Waiting', 'Add outerwear or an accessory to elevate the outfit.');
+        return;
+      }
+
+      const families = [...new Set(selected.map(i => normalizeColorFamily(i.color)))];
+      const colorOk = families.length <= 3;
+      setCheckStatus('check-color', colorOk, colorOk ? 'Pass' : 'Busy', `${families.length} color famil${families.length === 1 ? 'y' : 'ies'} (${families.join(', ')}).`);
+
+      const neutrals = new Set(['white', 'black', 'grey', 'earth', 'blue']);
+      const neutralCount = selected.filter(i => neutrals.has(normalizeColorFamily(i.color))).length;
+      const ratioOk = neutralCount >= Math.max(1, selected.length - 1);
+      setCheckStatus('check-ratio', ratioOk, ratioOk ? 'Balanced' : 'Bold', `${neutralCount}/${selected.length} pieces are versatile neutrals.`);
+
+      const topItem = state.items.find(i => i.id === state.builder.top);
+      const outerItem = state.items.find(i => i.id === state.builder.outerwear);
+      const shoeItem = state.items.find(i => i.id === state.builder.shoes);
+      let sandwichOk = null;
+      if (shoeItem && (topItem || outerItem)) {
+        const sFam = normalizeColorFamily(shoeItem.color);
+        const tFam = topItem ? normalizeColorFamily(topItem.color) : '';
+        const oFam = outerItem ? normalizeColorFamily(outerItem.color) : '';
+        sandwichOk = sFam === tFam || sFam === oFam;
+        setCheckStatus('check-sandwich', sandwichOk, sandwichOk ? 'Matched' : 'Tip', sandwichOk ? 'Shoes echo your upper layer cleanly.' : 'Try matching shoe color with your top or jacket.');
+      } else {
+        setCheckStatus('check-sandwich', null, 'Need Top+Shoes', 'Pick a top and shoes to check color sandwiching.');
+      }
+
+      const thirdOk = Boolean(state.builder.outerwear || state.builder.accessories);
+      setCheckStatus('check-third', thirdOk, thirdOk ? 'Elevated' : 'Optional', thirdOk ? 'Third piece adds depth to the silhouette.' : 'Add outerwear or an accessory to elevate.');
+
+      const score = [colorOk, ratioOk, sandwichOk === true, thirdOk].filter(Boolean).length;
+      if (badge) badge.textContent = `Style Score: ${score} / 4`;
+    }
+
+    function renderBuilder() {
+      const slotDefs = [
+        { key: 'top', label: 'Top' },
+        { key: 'bottom', label: 'Bottom' },
+        { key: 'shoes', label: 'Shoes' },
+        { key: 'outerwear', label: 'Outerwear' },
+        { key: 'accessories', label: 'Accessory' }
+      ];
+
+      slotDefs.forEach(({ key, label }) => {
+        const el = document.getElementById(`slot-${key}`);
+        if (!el) return;
+        const item = state.items.find(i => i.id === state.builder[key]);
+        if (item) {
+          const img = getPrimaryImage(item);
+          el.innerHTML = `
+            <div class="bg-surface border border-ink rounded-2xl p-2 flex flex-col gap-1.5 relative">
+              <button type="button" data-clear-slot="${key}" class="absolute top-1.5 right-1.5 w-5 h-5 rounded-full bg-ink text-white text-[10px] flex items-center justify-center">×</button>
+              <div class="aspect-square rounded-xl bg-canvas overflow-hidden flex items-center justify-center">
+                ${img ? `<img src="${img}" class="w-full h-full object-cover" />` : `<span class="text-lg">👕</span>`}
+              </div>
+              <p class="text-[10px] font-semibold text-ink truncate">${escapeHtml(item.name)}</p>
+              <p class="text-[9px] text-muted truncate">${escapeHtml(label)}</p>
+            </div>
+          `;
+          el.querySelector('[data-clear-slot]')?.addEventListener('click', () => {
+            state.builder[key] = null;
+            renderBuilder();
+          });
+        } else {
+          el.innerHTML = `
+            <div class="h-full min-h-[120px] rounded-2xl border border-dashed border-borderSubtle bg-surface/60 flex flex-col items-center justify-center p-2 text-center">
+              <span class="text-[10px] font-semibold text-muted">${escapeHtml(label)}</span>
+              <span class="text-[9px] text-muted/70 mt-0.5">Tap below</span>
+            </div>
+          `;
+        }
+      });
+
+      const picker = document.getElementById('builder-picker-grid');
+      if (picker) {
+        picker.innerHTML = state.items.map(item => {
+          const slot = slotForCategory(item.category);
+          const selected = state.builder[slot] === item.id;
+          const img = getPrimaryImage(item);
+          return `
+            <button type="button" data-pick-item="${escapeHtml(item.id)}" class="text-left rounded-xl border p-1.5 transition ${selected ? 'border-ink bg-warmSoft' : 'border-borderSubtle bg-canvas hover:border-ink/40'}">
+              <div class="aspect-square rounded-lg bg-surface overflow-hidden flex items-center justify-center mb-1">
+                ${img ? `<img src="${img}" class="w-full h-full object-cover" />` : `<span class="text-base">👕</span>`}
+              </div>
+              <p class="text-[10px] font-medium text-ink truncate">${escapeHtml(item.name)}</p>
+              <p class="text-[9px] text-muted truncate">${escapeHtml(item.color)}</p>
+            </button>
+          `;
+        }).join('');
+        picker.querySelectorAll('[data-pick-item]').forEach(btn => {
+          btn.addEventListener('click', () => {
+            const item = state.items.find(i => i.id === btn.dataset.pickItem);
+            if (!item) return;
+            const slot = slotForCategory(item.category);
+            state.builder[slot] = state.builder[slot] === item.id ? null : item.id;
+            renderBuilder();
+          });
+        });
+      }
+
+      evaluateBuilderRules();
+    }
+
+    function handleSaveOutfit() {
+      const itemIds = Object.values(state.builder).filter(Boolean);
+      if (itemIds.length < 2) {
+        showToast('Pick at least 2 pieces to save an outfit');
+        return;
+      }
+      const nameInput = document.getElementById('outfit-name-input');
+      const formalitySel = document.getElementById('outfit-formality-select');
+      const name = (nameInput?.value || '').trim() || `Look #${state.outfits.length + 1}`;
+      const formality = formalitySel?.value || 'Casual';
+
+      state.outfits.unshift({
+        id: 'outfit-' + Date.now(),
+        name,
+        formality,
+        slots: { ...state.builder },
+        itemIds,
+        createdAt: Date.now()
+      });
+      persist(STORAGE_KEYS.outfits, state.outfits);
+      if (nameInput) nameInput.value = '';
+      showToast(`Saved "${name}"!`);
+      renderSavedOutfits();
+    }
+
+    function populateCreatorAnchor() {
+      const sel = document.getElementById('creator-anchor');
+      if (!sel) return;
+      const cur = sel.value;
+      sel.innerHTML = `<option value="">— No Anchor (Auto) —</option>` +
+        state.items.map(i => `<option value="${escapeHtml(i.id)}">${escapeHtml(i.name)} (${escapeHtml(i.category)})</option>`).join('');
+      if (cur && state.items.some(i => i.id === cur)) sel.value = cur;
+    }
+
+    function generateSmartSuggestions() {
+      const container = document.getElementById('creator-results');
+      if (!container) return;
+      const tops = state.items.filter(i => slotForCategory(i.category) === 'top');
+      const bottoms = state.items.filter(i => slotForCategory(i.category) === 'bottom');
+      const shoes = state.items.filter(i => slotForCategory(i.category) === 'shoes');
+      const outers = state.items.filter(i => slotForCategory(i.category) === 'outerwear');
+
+      if (!tops.length || !bottoms.length) {
+        container.innerHTML = `<div class="col-span-full py-12 text-center bg-surface border border-dashed border-borderSubtle rounded-2xl text-xs text-muted">Add at least one Top and one Bottom to generate outfits.</div>`;
+        return;
+      }
+
+      const anchorId = document.getElementById('creator-anchor')?.value || '';
+      const anchorItem = state.items.find(i => i.id === anchorId);
+      const formality = document.getElementById('creator-formality')?.value || 'Any';
+      const pick = arr => arr.length ? arr[Math.floor(Math.random() * arr.length)] : null;
+
+      const looks = [];
+      for (let i = 0; i < 4; i++) {
+        const slots = {
+          top: anchorItem && slotForCategory(anchorItem.category) === 'top' ? anchorItem : pick(tops),
+          bottom: anchorItem && slotForCategory(anchorItem.category) === 'bottom' ? anchorItem : pick(bottoms),
+          shoes: anchorItem && slotForCategory(anchorItem.category) === 'shoes' ? anchorItem : pick(shoes),
+          outerwear: anchorItem && slotForCategory(anchorItem.category) === 'outerwear' ? anchorItem : (Math.random() > 0.45 ? pick(outers) : null)
+        };
+        const pieces = Object.values(slots).filter(Boolean);
+        looks.push({ title: `Curated Look ${i + 1}`, formality: formality === 'Any' ? 'Casual' : formality, slots, pieces });
+      }
+
+      container.innerHTML = looks.map((look, idx) => `
+        <div class="bg-surface border border-borderSubtle rounded-2xl p-4 space-y-3">
+          <div class="flex items-center justify-between">
+            <div>
+              <p class="text-xs font-semibold text-ink">${escapeHtml(look.title)}</p>
+              <p class="text-[10px] text-muted">${escapeHtml(look.formality)} • ${look.pieces.length} pieces</p>
+            </div>
+            <button type="button" data-save-look="${idx}" class="px-3 py-1.5 rounded-full bg-ink text-white text-[11px] font-medium hover:bg-neutral-800 transition">Save Look</button>
+          </div>
+          <div class="grid grid-cols-4 gap-2">
+            ${look.pieces.map(p => {
+              const img = getPrimaryImage(p);
+              return `
+                <div class="rounded-xl bg-canvas border border-borderSubtle p-1.5 text-center">
+                  <div class="aspect-square rounded-lg bg-surface overflow-hidden flex items-center justify-center mb-1">
+                    ${img ? `<img src="${img}" class="w-full h-full object-cover" />` : `<span class="text-sm">👕</span>`}
+                  </div>
+                  <p class="text-[9px] font-medium text-ink truncate">${escapeHtml(p.name)}</p>
+                </div>
+              `;
+            }).join('')}
+          </div>
+        </div>
+      `).join('');
+
+      container.querySelectorAll('[data-save-look]').forEach(btn => {
+        btn.addEventListener('click', () => {
+          const look = looks[parseInt(btn.dataset.saveLook, 10)];
+          if (!look) return;
+          const slotIds = {
+            top: look.slots.top?.id || null,
+            bottom: look.slots.bottom?.id || null,
+            shoes: look.slots.shoes?.id || null,
+            outerwear: look.slots.outerwear?.id || null,
+            accessories: null
+          };
+          state.outfits.unshift({
+            id: 'outfit-' + Date.now(),
+            name: look.title,
+            formality: look.formality,
+            slots: slotIds,
+            itemIds: Object.values(slotIds).filter(Boolean),
+            createdAt: Date.now()
+          });
+          persist(STORAGE_KEYS.outfits, state.outfits);
+          showToast(`Saved "${look.title}"!`);
+        });
+      });
+    }
+
+    function renderSavedOutfits() {
+      const grid = document.getElementById('saved-outfits-grid');
+      const empty = document.getElementById('saved-empty-state');
+      if (!grid || !empty) return;
+
+      const order = { 'Casual': 1, 'Smart-Casual': 2, 'Formal': 3 };
+      let list = state.outfits.filter(o => state.savedFormalityFilter === 'All' || o.formality === state.savedFormalityFilter);
+      list = [...list].sort((a, b) => {
+        if (state.savedSort === 'casual-to-formal') return (order[a.formality] || 1) - (order[b.formality] || 1);
+        if (state.savedSort === 'formal-to-casual') return (order[b.formality] || 1) - (order[a.formality] || 1);
+        return (b.createdAt || 0) - (a.createdAt || 0);
+      });
+
+      if (!list.length) {
+        grid.innerHTML = '';
+        empty.classList.remove('hidden');
+        return;
+      }
+
+      empty.classList.add('hidden');
+      grid.innerHTML = list.map(o => {
+        const pieces = (o.itemIds || []).map(id => state.items.find(i => i.id === id)).filter(Boolean);
+        return `
+          <div class="bg-surface border border-borderSubtle rounded-2xl p-4 space-y-3">
+            <div class="flex items-start justify-between gap-2">
+              <div>
+                <p class="text-xs font-semibold text-ink">${escapeHtml(o.name)}</p>
+                <span class="inline-block mt-0.5 px-2 py-0.5 rounded-full bg-canvas border border-borderSubtle text-[10px] text-muted">${escapeHtml(o.formality)}</span>
+              </div>
+              <button type="button" data-del-outfit="${escapeHtml(o.id)}" class="text-xs text-muted hover:text-red-600 px-1.5">×</button>
+            </div>
+            <div class="grid grid-cols-4 gap-1.5">
+              ${pieces.map(p => {
+                const img = getPrimaryImage(p);
+                return `
+                  <div class="aspect-square rounded-lg bg-canvas border border-borderSubtle overflow-hidden flex items-center justify-center" title="${escapeHtml(p.name)}">
+                    ${img ? `<img src="${img}" class="w-full h-full object-cover" />` : `<span class="text-xs">👕</span>`}
+                  </div>
+                `;
+              }).join('')}
+            </div>
+          </div>
+        `;
+      }).join('');
+
+      grid.querySelectorAll('[data-del-outfit]').forEach(btn => {
+        btn.addEventListener('click', () => {
+          state.outfits = state.outfits.filter(o => o.id !== btn.dataset.delOutfit);
+          persist(STORAGE_KEYS.outfits, state.outfits);
+          renderSavedOutfits();
+          showToast('Outfit removed');
+        });
+      });
+    }
+
+    function renderOccasionOutfitCheckboxes() {
+      const wrap = document.getElementById('occ-outfit-checkboxes');
+      if (!wrap) return;
+      if (!state.outfits.length) {
+        wrap.innerHTML = `<p class="text-[11px] text-muted col-span-full">Save an outfit first to link it here.</p>`;
+        return;
+      }
+      wrap.innerHTML = state.outfits.map(o => `
+        <label class="flex items-center gap-2 p-2 rounded-xl bg-canvas border border-borderSubtle text-xs cursor-pointer">
+          <input type="checkbox" name="occ-outfits" value="${escapeHtml(o.id)}" class="rounded" />
+          <span class="truncate">${escapeHtml(o.name)}</span>
+        </label>
+      `).join('');
+    }
+
+    function renderOccasions() {
+      const listEl = document.getElementById('occasions-list');
+      const empty = document.getElementById('occasions-empty');
+      if (!listEl || !empty) return;
+
+      let list = state.occasions.filter(o => state.occFilter === 'All' || o.formality === state.occFilter);
+      list = [...list].sort((a, b) => state.occSort === 'date-desc' ? String(b.date).localeCompare(String(a.date)) : String(a.date).localeCompare(String(b.date)));
+
+      if (!list.length) {
+        listEl.innerHTML = '';
+        empty.classList.remove('hidden');
+        return;
+      }
+      empty.classList.add('hidden');
+      listEl.innerHTML = list.map(o => {
+        const linked = (o.outfitIds || []).map(id => state.outfits.find(x => x.id === id)).filter(Boolean);
+        return `
+          <div class="bg-surface border border-borderSubtle rounded-2xl p-4 space-y-2">
+            <div class="flex items-start justify-between gap-2">
+              <div>
+                <p class="text-sm font-semibold text-ink">${escapeHtml(o.name)}</p>
+                <p class="text-[11px] text-muted">${escapeHtml(o.date)} • ${escapeHtml(o.formality)}</p>
+              </div>
+              <button type="button" data-del-occ="${escapeHtml(o.id)}" class="text-xs text-muted hover:text-red-600 px-1.5">×</button>
+            </div>
+            ${o.notes ? `<p class="text-xs text-muted">${escapeHtml(o.notes)}</p>` : ''}
+            ${linked.length ? `<div class="flex flex-wrap gap-1.5 pt-1">${linked.map(l => `<span class="px-2.5 py-0.5 rounded-full bg-warmSoft text-ink text-[10px] font-medium">${escapeHtml(l.name)}</span>`).join('')}</div>` : ''}
+          </div>
+        `;
+      }).join('');
+
+      listEl.querySelectorAll('[data-del-occ]').forEach(btn => {
+        btn.addEventListener('click', () => {
+          state.occasions = state.occasions.filter(o => o.id !== btn.dataset.delOcc);
+          persist(STORAGE_KEYS.occasions, state.occasions);
+          renderOccasions();
+        });
+      });
+    }
+
+    function renderTrips() {
+      const listEl = document.getElementById('trips-list');
+      const ws = document.getElementById('trip-workspace');
+      if (!listEl || !ws) return;
+
+      if (!state.trips.length) {
+        listEl.innerHTML = '';
+        ws.innerHTML = `<div class="py-16 text-center bg-surface border border-dashed border-borderSubtle rounded-2xl"><p class="text-sm font-medium text-ink">No trips yet</p><p class="text-xs text-muted mt-1">Click "+ New Trip" to plan a packing list.</p></div>`;
+        return;
+      }
+
+      if (!state.trips.some(t => t.id === state.activeTripId)) state.activeTripId = state.trips[0].id;
+      const trip = state.trips.find(t => t.id === state.activeTripId);
+
+      listEl.innerHTML = state.trips.map(t => `
+        <button type="button" data-select-trip="${escapeHtml(t.id)}" class="px-3.5 py-1.5 rounded-full text-xs font-medium shrink-0 border transition ${t.id === trip.id ? 'bg-ink text-white border-ink' : 'bg-surface text-muted border-borderSubtle hover:text-ink'}">${escapeHtml(t.name)}</button>
+      `).join('');
+      listEl.querySelectorAll('[data-select-trip]').forEach(b => b.addEventListener('click', () => { state.activeTripId = b.dataset.selectTrip; renderTrips(); }));
+
+      const neededIds = new Set();
+      (trip.days || []).forEach(outfitId => {
+        const o = state.outfits.find(x => x.id === outfitId);
+        if (o) (o.itemIds || []).forEach(id => neededIds.add(id));
+      });
+      const packingItems = Array.from(neededIds).map(id => state.items.find(i => i.id === id)).filter(Boolean);
+
+      ws.innerHTML = `
+        <div class="grid grid-cols-1 lg:grid-cols-12 gap-5">
+          <div class="lg:col-span-7 bg-surface border border-borderSubtle rounded-2xl p-4 space-y-3">
+            <div class="flex items-center justify-between">
+              <div>
+                <h3 class="text-sm font-semibold text-ink">${escapeHtml(trip.name)}</h3>
+                <p class="text-[11px] text-muted">${escapeHtml(trip.destination || 'Trip')} • ${trip.days.length} days</p>
+              </div>
+              <button type="button" id="delete-active-trip-btn" class="text-xs text-muted hover:text-red-600">Delete Trip</button>
+            </div>
+            <div class="space-y-2">
+              ${trip.days.map((oid, idx) => `
+                <div class="flex items-center gap-2.5 p-2.5 rounded-xl bg-canvas border border-borderSubtle">
+                  <span class="text-xs font-semibold text-ink w-14 shrink-0">Day ${idx + 1}</span>
+                  <select data-trip-day="${idx}" class="flex-1 px-3 py-1.5 rounded-lg bg-surface border border-borderSubtle text-xs">
+                    <option value="">— Select Saved Outfit —</option>
+                    ${state.outfits.map(o => `<option value="${escapeHtml(o.id)}" ${o.id === oid ? 'selected' : ''}>${escapeHtml(o.name)} (${escapeHtml(o.formality)})</option>`).join('')}
+                  </select>
+                </div>
+              `).join('')}
+            </div>
+          </div>
+
+          <div class="lg:col-span-5 bg-surface border border-borderSubtle rounded-2xl p-4 space-y-3">
+            <h3 class="text-sm font-semibold text-ink">Capsule Packing List (${packingItems.length})</h3>
+            ${packingItems.length
+              ? `<div class="space-y-1.5">${packingItems.map(item => {
+                  const packed = (trip.packedIds || []).includes(item.id);
+                  return `
+                    <label class="flex items-center gap-2.5 p-2 rounded-xl bg-canvas border border-borderSubtle text-xs cursor-pointer">
+                      <input type="checkbox" data-pack-item="${escapeHtml(item.id)}" ${packed ? 'checked' : ''} />
+                      <span class="${packed ? 'line-through text-muted' : 'text-ink'}">${escapeHtml(item.name)} <span class="text-muted">(${escapeHtml(item.color)})</span></span>
+                    </label>
+                  `;
+                }).join('')}</div>`
+              : `<p class="text-xs text-muted">Assign saved outfits to days to auto-build your packing checklist.</p>`
+            }
+          </div>
+        </div>
+      `;
+
+      ws.querySelectorAll('[data-trip-day]').forEach(sel => {
+        sel.addEventListener('change', () => {
+          trip.days[parseInt(sel.dataset.tripDay, 10)] = sel.value || null;
+          persist(STORAGE_KEYS.trips, state.trips);
+          renderTrips();
+        });
+      });
+      ws.querySelectorAll('[data-pack-item]').forEach(cb => {
+        cb.addEventListener('change', () => {
+          trip.packedIds = trip.packedIds || [];
+          const id = cb.dataset.packItem;
+          if (cb.checked && !trip.packedIds.includes(id)) trip.packedIds.push(id);
+          else if (!cb.checked) trip.packedIds = trip.packedIds.filter(x => x !== id);
+          persist(STORAGE_KEYS.trips, state.trips);
+          renderTrips();
+        });
+      });
+      document.getElementById('delete-active-trip-btn')?.addEventListener('click', () => {
+        state.trips = state.trips.filter(t => t.id !== trip.id);
+        state.activeTripId = state.trips[0]?.id || null;
+        persist(STORAGE_KEYS.trips, state.trips);
+        renderTrips();
+        showToast('Trip deleted');
+      });
+    }
+
+    function renderExport() {
+      const ta = document.getElementById('export-textarea');
+      if (!ta) return;
+      if (state.exportMode === 'json') {
+        ta.value = JSON.stringify({
+          account: activeAccountId,
+          items: state.items,
+          outfits: state.outfits,
+          occasions: state.occasions,
+          trips: state.trips,
+          categories: state.categories
+        }, null, 2);
+      } else {
+        const lines = [
+          `ClosetLab Wardrobe Summary (${activeAccountId})`,
+          `Pieces: ${state.items.length} | Saved Outfits: ${state.outfits.length}`,
+          '',
+          '--- PIECES ---',
+          ...state.items.map(i => `• [${i.category}] ${i.name} (${i.color}${i.fit ? ', ' + i.fit : ''})`),
+          '',
+          '--- SAVED OUTFITS ---',
+          ...state.outfits.map(o => `• ${o.name} [${o.formality}]`)
+        ];
+        ta.value = lines.join('\n');
+      }
+    }
+
+    function loadAccounts() {
+      let saved = [];
+      try {
+        saved = JSON.parse(localStorage.getItem(ACCOUNTS_KEY)) || [];
+      } catch {
+        saved = [];
+      }
+      // Remove legacy guest presets while keeping the Didula admin account
+      const legacyIds = new Set(['guest1', 'guest2', 'guest3', 'guest4', 'guest5']);
+      const map = new Map();
+      PRESET_ACCOUNTS.forEach(p => map.set(p.id, { ...p }));
+      if (Array.isArray(saved)) {
+        saved.forEach(a => {
+          if (a && a.id && !legacyIds.has(a.id) && a.id !== 'didula') {
+            map.set(a.id, a);
+          }
+        });
+      }
+      accounts = Array.from(map.values());
+      localStorage.setItem(ACCOUNTS_KEY, JSON.stringify(accounts));
+
+      const savedActive = localStorage.getItem(ACTIVE_ACCOUNT_KEY);
+      activeAccountId = accounts.some(a => a.id === savedActive) ? savedActive : 'didula';
+      setStorageKeysForAccount(activeAccountId);
+    }
+
+    function showLoginOverlay(show) {
+      const overlay = document.getElementById('login-overlay');
+      if (!overlay) return;
+      if (show) {
+        overlay.classList.remove('hidden');
+        overlay.classList.add('flex');
+      } else {
+        overlay.classList.add('hidden');
+        overlay.classList.remove('flex');
+      }
+    }
+
+    function renderAccountsUI() {
+      const activeAcc = accounts.find(a => a.id === activeAccountId) || accounts[0];
+      const badge = document.getElementById('active-account-badge');
+      if (badge && activeAcc) {
+        badge.textContent = isAdminSession && activeAcc.id === 'didula' ? `${activeAcc.name} (Admin)` : activeAcc.name;
+      }
+
+      if (activeAcc) {
+        const closetLabel = `${activeAcc.name}'s Closet`;
+        const headingEl = document.getElementById('closet-tab-heading');
+        const sidebarClosetEl = document.getElementById('sidebar-closet-label');
+        if (headingEl) headingEl.textContent = closetLabel;
+        if (sidebarClosetEl) sidebarClosetEl.textContent = closetLabel;
+      }
+
+      // Only the Admin (Didula) can see Export & Sync, Admin Inbox, sidebar account switcher, and Accounts card
+      const sidebarSection = document.getElementById('sidebar-account-section');
+      const adminCard = document.getElementById('accounts-admin-card');
+      if (sidebarSection) sidebarSection.classList.toggle('hidden', !isAdminSession);
+      if (adminCard) adminCard.classList.toggle('hidden', !isAdminSession);
+      document.querySelectorAll('.admin-only-nav').forEach(el => el.classList.toggle('hidden', !isAdminSession));
+      document.querySelectorAll('.user-only-nav').forEach(el => el.classList.toggle('hidden', isAdminSession));
+
+      if (!isAdminSession) {
+        if (state.activeTab === 'export' || state.activeTab === 'inbox') switchTab('closet');
+        return;
+      }
+
+      const sidebarSel = document.getElementById('sidebar-account-select');
+      if (sidebarSel) {
+        sidebarSel.innerHTML = accounts.map(a => `<option value="${escapeHtml(a.id)}" ${a.id === activeAccountId ? 'selected' : ''}>${escapeHtml(a.name)}</option>`).join('');
+      }
+
+      const listEl = document.getElementById('accounts-list');
+      if (listEl) {
+        listEl.innerHTML = accounts.map(a => {
+          const isActive = a.id === activeAccountId;
+          const isPreset = PRESET_ACCOUNTS.some(p => p.id === a.id);
+          return `
+            <div class="flex flex-col justify-between gap-2 p-3 rounded-xl border transition ${isActive ? 'bg-warmSoft border-warm/40' : 'bg-canvas border-borderSubtle'}">
+              <div class="min-w-0">
+                <div class="flex items-center gap-1.5 flex-wrap">
+                  <p class="text-xs font-semibold text-ink truncate">${escapeHtml(a.name)}</p>
+                  ${a.passwordless ? `<span class="px-1.5 py-0.5 rounded-full bg-surface border border-borderSubtle text-[9px] text-muted">No PW</span>` : ''}
+                  ${a.resetOtp ? `<span class="px-1.5 py-0.5 rounded-full bg-warm text-white text-[9px] font-mono">OTP: ${escapeHtml(a.resetOtp)}</span>` : ''}
+                </div>
+                <p class="text-[10px] text-muted truncate">ID: ${escapeHtml(a.id)}</p>
+              </div>
+              <div class="flex items-center justify-between gap-1.5 pt-1 border-t border-borderSubtle/60">
+                <div class="flex items-center gap-1.5">
+                  ${isActive
+                    ? `<span class="px-2 py-0.5 rounded-full bg-ink text-white text-[10px] font-medium">Active</span>`
+                    : `<button type="button" data-switch-acc="${escapeHtml(a.id)}" class="px-2.5 py-1 rounded-full bg-surface border border-borderSubtle text-[10px] font-medium text-ink hover:bg-ink hover:text-white transition">Switch</button>`
+                  }
+                  <button type="button" data-edit-acc="${escapeHtml(a.id)}" class="px-2.5 py-1 rounded-full bg-surface border border-borderSubtle text-[10px] font-medium text-ink hover:bg-canvas transition">Edit / OTP</button>
+                </div>
+                ${!isPreset
+                  ? `<button type="button" data-del-acc="${escapeHtml(a.id)}" class="px-2 py-1 rounded-full text-[10px] text-muted hover:text-red-600 transition" title="Delete Account">Delete</button>`
+                  : ''
+                }
+              </div>
+            </div>
+          `;
+        }).join('');
+
+        listEl.querySelectorAll('[data-switch-acc]').forEach(b => b.addEventListener('click', () => switchAccount(b.dataset.switchAcc)));
+        listEl.querySelectorAll('[data-edit-acc]').forEach(b => b.addEventListener('click', () => openEditAccountModal(b.dataset.editAcc)));
+        listEl.querySelectorAll('[data-del-acc]').forEach(b => b.addEventListener('click', () => deleteAccount(b.dataset.delAcc)));
+      }
+    }
+
+    function createAccount(name, password = '', passwordless = false) {
+      const cleanName = (name || '').trim();
+      if (!cleanName) { showToast('Enter an account name'); return; }
+      if (accounts.some(a => (a.username || a.name).toLowerCase() === cleanName.toLowerCase())) {
+        showToast('An account with that name already exists');
+        return;
+      }
+      const slug = cleanName.toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '') || 'user';
+      const id = `${slug}-${Date.now().toString(36).slice(-4)}`;
+      const isNoPw = Boolean(passwordless || !password);
+      accounts.push({
+        id,
+        name: cleanName,
+        username: cleanName,
+        password: isNoPw ? '' : password,
+        passwordless: isNoPw,
+        role: 'User'
+      });
+      localStorage.setItem(ACCOUNTS_KEY, JSON.stringify(accounts));
+      // Seed default cloud Closet ID so accounts don't overwrite the main cloud row
+      localStorage.setItem(`closetlab_v2_${id}_cloud`, JSON.stringify({ url: '', key: '', closetId: `closet-${id}` }));
+      switchAccount(id);
+      showToast(`Created & switched to "${cleanName}"`);
+    }
+
+    function switchAccount(id) {
+      if (!accounts.some(a => a.id === id)) return;
+      activeAccountId = id;
+      localStorage.setItem(ACTIVE_ACCOUNT_KEY, id);
+      setStorageKeysForAccount(id);
+      state.activeTripId = null;
+      state.builder = { top: null, bottom: null, shoes: null, outerwear: null, accessories: null };
+      loadAll();
+      loadCloudConfig();
+      updateCounts();
+      renderCategoriesUI();
+      renderAccountsUI();
+      renderCloset();
+      renderBuilder();
+      renderSavedOutfits();
+      renderOccasions();
+      renderTrips();
+    }
+
+    document.addEventListener('DOMContentLoaded', () => {
+      // Auth mode state (Sign In vs Sign Up vs OTP Reset)
+      let isSignUpMode = false;
+      let isOtpResetMode = false;
+      function updateAuthModeUI() {
+        const titleEl = document.getElementById('auth-modal-title');
+        const subEl = document.getElementById('auth-modal-subtitle');
+        const submitBtn = document.getElementById('auth-submit-btn');
+        const toggleBtn = document.getElementById('auth-toggle-mode-btn');
+        const otpToggleBtn = document.getElementById('toggle-otp-reset-btn');
+        const loginForm = document.getElementById('login-form');
+        const otpForm = document.getElementById('otp-reset-form');
+        const pwlessWrap = document.getElementById('signup-passwordless-wrap');
+        const errEl = document.getElementById('login-error');
+        const otpErrEl = document.getElementById('otp-error');
+        errEl?.classList.add('hidden');
+        otpErrEl?.classList.add('hidden');
+
+        loginForm?.classList.toggle('hidden', isOtpResetMode);
+        otpForm?.classList.toggle('hidden', !isOtpResetMode);
+        pwlessWrap?.classList.toggle('hidden', !isSignUpMode || isOtpResetMode);
+
+        if (isOtpResetMode) {
+          if (titleEl) titleEl.textContent = 'Reset Password with OTP';
+          if (subEl) subEl.textContent = 'Enter the 4-digit OTP provided by Admin.';
+          if (otpToggleBtn) otpToggleBtn.innerHTML = 'Remember your password? <span class="font-semibold text-ink underline">Back to Sign In</span>';
+          toggleBtn?.classList.add('hidden');
+          return;
+        }
+
+        toggleBtn?.classList.remove('hidden');
+        if (titleEl) titleEl.textContent = isSignUpMode ? 'Create a ClosetLab Account' : 'Sign in to ClosetLab';
+        if (subEl) subEl.textContent = isSignUpMode ? 'Sign up to get your own private closet.' : 'Each account has its own private closet.';
+        if (submitBtn) submitBtn.textContent = isSignUpMode ? 'Sign Up' : 'Sign In';
+        if (toggleBtn) {
+          toggleBtn.innerHTML = isSignUpMode
+            ? 'Already have an account? <span class="font-semibold text-ink underline">Sign in</span>'
+            : 'Don\'t have an account? <span class="font-semibold text-ink underline">Sign up</span>';
+        }
+        if (otpToggleBtn) {
+          otpToggleBtn.innerHTML = 'Forgot password?';
+        }
+      }
+
+      document.getElementById('auth-toggle-mode-btn')?.addEventListener('click', () => {
+        isSignUpMode = !isSignUpMode;
+        isOtpResetMode = false;
+        updateAuthModeUI();
+      });
+
+      document.getElementById('toggle-otp-reset-btn')?.addEventListener('click', () => {
+        isOtpResetMode = !isOtpResetMode;
+        if (isOtpResetMode) isSignUpMode = false;
+        updateAuthModeUI();
+      });
+
+      document.getElementById('signup-passwordless')?.addEventListener('change', (e) => {
+        const pwInput = document.getElementById('login-password');
+        if (!pwInput) return;
+        if (e.target.checked) {
+          pwInput.value = '';
+          pwInput.placeholder = 'No password needed';
+        } else {
+          pwInput.placeholder = 'Enter password or leave blank';
+        }
+      });
+
+      // Helper to complete login into a specific account
+      function completeLogin(acc, adminFlag = false, autoPull = false) {
+        isAdminSession = Boolean(adminFlag);
+        localStorage.setItem(AUTH_ADMIN_KEY, isAdminSession ? 'true' : 'false');
+        localStorage.setItem(AUTH_SESSION_KEY, 'true');
+        switchAccount(acc.id);
+        showLoginOverlay(false);
+        showToast(`Welcome, ${acc.name}!`);
+        if (autoPull) pullFromCloud(true);
+      }
+
+      // Login / Sign Up form submission
+      document.getElementById('login-form')?.addEventListener('submit', async (e) => {
+        e.preventDefault();
+        const errEl = document.getElementById('login-error');
+        errEl?.classList.add('hidden');
+        const username = (document.getElementById('login-username')?.value || '').trim();
+        const password = document.getElementById('login-password')?.value || '';
+        const wantPasswordless = Boolean(document.getElementById('signup-passwordless')?.checked);
+
+        if (!username) {
+          if (errEl) { errEl.textContent = 'Please enter a username.'; errEl.classList.remove('hidden'); }
+          return;
+        }
+
+        // 1. Admin Account Check (Didula / didula67)
+        if (!isSignUpMode && username.toLowerCase() === 'didula') {
+          const adminAcc = accounts.find(a => a.id === 'didula') || PRESET_ACCOUNTS[0];
+          if (password === (adminAcc.password || 'didula67')) {
+            currentAuthUser = null;
+            completeLogin(adminAcc, true, false);
+            return;
+          } else {
+            if (errEl) { errEl.textContent = 'Invalid admin password.'; errEl.classList.remove('hidden'); }
+            return;
+          }
+        }
+
+        const client = getSupabaseClient();
+
+        // 2. Sign Up Flow
+        if (isSignUpMode) {
+          if (username.toLowerCase() === 'didula') {
+            if (errEl) { errEl.textContent = 'That username is reserved.'; errEl.classList.remove('hidden'); }
+            return;
+          }
+          const existingLocal = accounts.find(a => (a.username || a.name).toLowerCase() === username.toLowerCase());
+          if (existingLocal) {
+            if (errEl) { errEl.textContent = 'Username already exists. Please sign in.'; errEl.classList.remove('hidden'); }
+            return;
+          }
+
+          const isNoPw = wantPasswordless || !password;
+
+          // If Supabase is configured and user provided a password >= 6 chars, also register in Supabase Auth
+          if (client && !isNoPw && password.length >= 6) {
+            try {
+              const { data, error } = await client.auth.signUp({
+                email: usernameToEmail(username),
+                password
+              });
+              if (error) throw error;
+              currentAuthUser = data?.user || null;
+              const id = currentAuthUser ? `sb-${currentAuthUser.id.slice(0, 8)}` : `${username.toLowerCase().replace(/[^a-z0-9]+/g, '-')}-${Date.now().toString(36).slice(-4)}`;
+              const newAcc = { id, name: username, username, password, passwordless: false, role: 'User' };
+              accounts.push(newAcc);
+              localStorage.setItem(ACCOUNTS_KEY, JSON.stringify(accounts));
+              localStorage.setItem(`closetlab_v2_${id}_cloud`, JSON.stringify({ url: '', key: '', closetId: `closet-${id}` }));
+              completeLogin(newAcc, false, false);
+              return;
+            } catch (err) {
+              if (errEl) { errEl.textContent = err.message || 'Sign up failed.'; errEl.classList.remove('hidden'); }
+              return;
+            }
+          }
+
+          // Local account creation (supports passwordless or short passwords)
+          const slug = username.toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '') || 'user';
+          const id = `${slug}-${Date.now().toString(36).slice(-4)}`;
+          const newAcc = {
+            id,
+            name: username,
+            username,
+            password: isNoPw ? '' : password,
+            passwordless: isNoPw,
+            role: 'User'
+          };
+          accounts.push(newAcc);
+          localStorage.setItem(ACCOUNTS_KEY, JSON.stringify(accounts));
+          localStorage.setItem(`closetlab_v2_${id}_cloud`, JSON.stringify({ url: '', key: '', closetId: `closet-${id}` }));
+          currentAuthUser = null;
+          completeLogin(newAcc, false, false);
+          return;
+        }
+
+        // 3. Sign In Flow
+        const localAcc = accounts.find(a => (a.username || a.name).toLowerCase() === username.toLowerCase());
+
+        // Allow passwordless local accounts immediately
+        if (localAcc && localAcc.passwordless) {
+          currentAuthUser = null;
+          completeLogin(localAcc, false, false);
+          return;
+        }
+
+        // Try Supabase Auth first if configured
+        if (client && password) {
+          try {
+            const { data, error } = await client.auth.signInWithPassword({
+              email: usernameToEmail(username),
+              password
+            });
+            if (!error && data?.user) {
+              currentAuthUser = data.user;
+              const sbId = `sb-${data.user.id.slice(0, 8)}`;
+              let acc = accounts.find(a => a.id === sbId || (a.username || a.name).toLowerCase() === username.toLowerCase());
+              if (!acc) {
+                acc = { id: sbId, name: username, username, password, passwordless: false, role: 'User' };
+                accounts.push(acc);
+                localStorage.setItem(ACCOUNTS_KEY, JSON.stringify(accounts));
+                localStorage.setItem(`closetlab_v2_${sbId}_cloud`, JSON.stringify({ url: '', key: '', closetId: `closet-${sbId}` }));
+              }
+              completeLogin(acc, false, true);
+              return;
+            }
+          } catch {}
+        }
+
+        // Fallback to local account password check
+        if (localAcc && (localAcc.password || '') === password) {
+          currentAuthUser = null;
+          completeLogin(localAcc, false, false);
+          return;
+        }
+
+        if (errEl) {
+          errEl.textContent = 'Invalid username or password.';
+          errEl.classList.remove('hidden');
+        }
+      });
+
+      // 4-Digit OTP Password Reset Submission
+      document.getElementById('otp-reset-form')?.addEventListener('submit', (e) => {
+        e.preventDefault();
+        const errEl = document.getElementById('otp-error');
+        errEl?.classList.add('hidden');
+
+        const username = (document.getElementById('otp-username')?.value || '').trim();
+        const code = (document.getElementById('otp-code')?.value || '').trim();
+        const newPw = document.getElementById('otp-new-password')?.value || '';
+        const makePwless = Boolean(document.getElementById('otp-make-passwordless')?.checked);
+
+        const acc = accounts.find(a => (a.username || a.name).toLowerCase() === username.toLowerCase());
+        if (!acc || acc.id === 'didula') {
+          if (errEl) { errEl.textContent = 'Account not found.'; errEl.classList.remove('hidden'); }
+          return;
+        }
+        if (!acc.resetOtp || acc.resetOtp !== code) {
+          if (errEl) { errEl.textContent = 'Invalid or expired 4-digit OTP.'; errEl.classList.remove('hidden'); }
+          return;
+        }
+
+        const isNoPw = makePwless || !newPw;
+        acc.password = isNoPw ? '' : newPw;
+        acc.passwordless = isNoPw;
+        delete acc.resetOtp;
+        localStorage.setItem(ACCOUNTS_KEY, JSON.stringify(accounts));
+
+        document.getElementById('otp-reset-form')?.reset();
+        isOtpResetMode = false;
+        updateAuthModeUI();
+        showToast(isNoPw ? 'Password removed! You can now sign in without a password.' : 'Password reset! Sign in with your new password.');
+      });
+
+      // Request 4-Digit OTP from Admin
+      document.getElementById('request-otp-btn')?.addEventListener('click', () => {
+        const errEl = document.getElementById('otp-error');
+        const username = (document.getElementById('otp-username')?.value || '').trim();
+        if (!username) {
+          if (errEl) { errEl.textContent = 'Enter your username first to request an OTP.'; errEl.classList.remove('hidden'); }
+          return;
+        }
+        errEl?.classList.add('hidden');
+        const acc = accounts.find(a => (a.username || a.name).toLowerCase() === username.toLowerCase());
+        addInboxMessage({
+          fromAccountId: acc?.id || 'guest',
+          fromName: acc?.name || username,
+          subject: `Password Reset OTP Request (${username})`,
+          message: `User "${username}" requested a 4-digit OTP to reset their password.`,
+          type: 'otp-request'
+        });
+        showToast('OTP request sent to Admin Inbox!');
+      });
+
+      // Sidebar controls
+      function openSidebar() {
+        const sb = document.getElementById('app-sidebar');
+        const bd = document.getElementById('sidebar-backdrop');
+        sb?.classList.remove('-translate-x-full');
+        bd?.classList.remove('opacity-0', 'pointer-events-none');
+      }
+      function closeSidebar() {
+        const sb = document.getElementById('app-sidebar');
+        const bd = document.getElementById('sidebar-backdrop');
+        sb?.classList.add('-translate-x-full');
+        bd?.classList.add('opacity-0', 'pointer-events-none');
+      }
+
+      document.getElementById('open-sidebar-btn')?.addEventListener('click', openSidebar);
+      document.getElementById('close-sidebar-btn')?.addEventListener('click', closeSidebar);
+      document.getElementById('sidebar-backdrop')?.addEventListener('click', closeSidebar);
+
+      document.getElementById('sidebar-account-select')?.addEventListener('change', (e) => {
+        if (isAdminSession) {
+          switchAccount(e.target.value);
+          closeSidebar();
+        }
+      });
+
+      document.getElementById('sidebar-new-account-btn')?.addEventListener('click', () => {
+        closeSidebar();
+        switchTab('export');
+        setTimeout(() => document.getElementById('new-account-input')?.focus(), 100);
+      });
+
+      document.getElementById('sidebar-add-piece-btn')?.addEventListener('click', () => {
+        closeSidebar();
+        openAddModal();
+      });
+
+      document.getElementById('sidebar-logout-btn')?.addEventListener('click', async () => {
+        closeSidebar();
+        const client = getSupabaseClient();
+        if (client) {
+          try { await client.auth.signOut(); } catch {}
+        }
+        currentAuthUser = null;
+        isAdminSession = false;
+        localStorage.removeItem(AUTH_SESSION_KEY);
+        localStorage.removeItem(AUTH_ADMIN_KEY);
+        document.getElementById('login-form')?.reset();
+        isSignUpMode = false;
+        isOtpResetMode = false;
+        updateAuthModeUI();
+        showLoginOverlay(true);
+      });
+
+      // Tab buttons (sidebar + desktop)
+      document.querySelectorAll('.tab-btn').forEach(btn => {
+        btn.addEventListener('click', () => {
+          switchTab(btn.dataset.tab);
+          closeSidebar();
+        });
+      });
+
+      // Header add piece
+      document.getElementById('open-add-modal-btn')?.addEventListener('click', () => openAddModal());
+
+      // Closet search & custom category modal
+      document.getElementById('closet-search')?.addEventListener('input', (e) => {
+        state.searchQuery = e.target.value;
+        renderCloset();
+      });
+
+      const catModal = document.getElementById('category-modal');
+      const closeCatModal = () => { catModal?.classList.add('hidden'); catModal?.classList.remove('flex'); };
+      document.getElementById('add-category-btn')?.addEventListener('click', () => {
+        catModal?.classList.remove('hidden');
+        catModal?.classList.add('flex');
+        document.getElementById('new-category-name')?.focus();
+      });
+      document.getElementById('close-category-modal-btn')?.addEventListener('click', closeCatModal);
+      document.getElementById('cancel-category-modal-btn')?.addEventListener('click', closeCatModal);
+      document.getElementById('add-category-form')?.addEventListener('submit', (e) => {
+        e.preventDefault();
+        const inp = document.getElementById('new-category-name');
+        const val = (inp?.value || '').trim();
+        if (val && !state.categories.includes(val)) {
+          state.categories.push(val);
+          persist(STORAGE_KEYS.categories, state.categories);
+          renderCategoriesUI();
+          showToast(`Added "${val}" category`);
+        }
+        if (inp) inp.value = '';
+        closeCatModal();
+      });
+
+      // Add / Edit Piece Modal
+      document.getElementById('close-add-modal-btn')?.addEventListener('click', closeAddModal);
+      document.getElementById('cancel-add-modal-btn')?.addEventListener('click', closeAddModal);
+      document.getElementById('piece-category')?.addEventListener('change', () => toggleSubtypeField());
+
+      document.getElementById('piece-photo-input')?.addEventListener('change', async (e) => {
+        const files = Array.from(e.target.files || []);
+        for (const file of files) {
+          if (modalImages.length >= MAX_PHOTOS) break;
+          try {
+            const compressed = await compressImage(file);
+            modalImages.push(compressed);
+          } catch {}
+        }
+        e.target.value = '';
+        renderModalPhotos();
+      });
+
+      document.getElementById('add-piece-form')?.addEventListener('submit', (e) => {
+        e.preventDefault();
+        const category = document.getElementById('piece-category')?.value || state.categories[0];
+        const hasFit = getFitOptionsForCategory(category).length > 0;
+        const data = {
+          name: (document.getElementById('piece-name')?.value || '').trim(),
+          category,
+          fit: hasFit ? (document.getElementById('piece-fit')?.value || '') : '',
+          subtype: (document.getElementById('piece-subtype')?.value || '').trim(),
+          color: (document.getElementById('piece-color')?.value || '').trim(),
+          vibe: (document.getElementById('piece-vibe')?.value || '').trim(),
+          details: (document.getElementById('piece-details')?.value || '').trim(),
+          images: [...modalImages],
+          primaryImageIndex: modalPrimaryIdx
+        };
+        if (!data.name) return;
+
+        if (editingItemId) {
+          const idx = state.items.findIndex(i => i.id === editingItemId);
+          if (idx !== -1) state.items[idx] = { ...state.items[idx], ...data };
+          showToast('Piece updated');
+        } else {
+          state.items.unshift({ id: 'item-' + Date.now(), ...data, createdAt: Date.now() });
+          showToast('Piece added to closet!');
+        }
+        persist(STORAGE_KEYS.items, state.items);
+        closeAddModal();
+        renderCloset();
+        renderBuilder();
+      });
+
+      // Detail Modal
+      document.getElementById('close-detail-modal-btn')?.addEventListener('click', closeDetailModal);
+
+      // Outfit Builder
+      document.getElementById('clear-builder-btn')?.addEventListener('click', () => {
+        state.builder = { top: null, bottom: null, shoes: null, outerwear: null, accessories: null };
+        renderBuilder();
+      });
+      document.getElementById('builder-suggest-btn')?.addEventListener('click', () => {
+        const pick = slot => {
+          const pool = state.items.filter(i => slotForCategory(i.category) === slot);
+          return pool.length ? pool[Math.floor(Math.random() * pool.length)].id : null;
+        };
+        state.builder = {
+          top: pick('top'),
+          bottom: pick('bottom'),
+          shoes: pick('shoes'),
+          outerwear: Math.random() > 0.4 ? pick('outerwear') : null,
+          accessories: Math.random() > 0.5 ? pick('accessories') : null
+        };
+        renderBuilder();
+      });
+      document.getElementById('save-outfit-btn')?.addEventListener('click', handleSaveOutfit);
+
+      // Smart Creator
+      document.getElementById('creator-shuffle-btn')?.addEventListener('click', generateSmartSuggestions);
+      document.getElementById('creator-formality')?.addEventListener('change', generateSmartSuggestions);
+      document.getElementById('creator-anchor')?.addEventListener('change', generateSmartSuggestions);
+      document.getElementById('creator-vibe')?.addEventListener('change', generateSmartSuggestions);
+
+      // Saved Outfits
+      document.querySelectorAll('.formality-pill').forEach(pill => {
+        pill.addEventListener('click', () => {
+          state.savedFormalityFilter = pill.dataset.formality;
+          document.querySelectorAll('.formality-pill').forEach(p => {
+            const active = p === pill;
+            p.classList.toggle('bg-ink', active);
+            p.classList.toggle('text-white', active);
+            p.classList.toggle('bg-surface', !active);
+            p.classList.toggle('text-muted', !active);
+          });
+          renderSavedOutfits();
+        });
+      });
+      document.getElementById('saved-sort-select')?.addEventListener('change', (e) => {
+        state.savedSort = e.target.value;
+        renderSavedOutfits();
+      });
+
+      // Occasions
+      const occForm = document.getElementById('occasion-form');
+      document.getElementById('toggle-occasion-form-btn')?.addEventListener('click', () => {
+        occForm?.classList.toggle('hidden');
+        renderOccasionOutfitCheckboxes();
+      });
+      document.getElementById('cancel-occasion-form-btn')?.addEventListener('click', () => occForm?.classList.add('hidden'));
+      occForm?.addEventListener('submit', (e) => {
+        e.preventDefault();
+        const checkedOutfits = Array.from(occForm.querySelectorAll('input[name="occ-outfits"]:checked')).map(c => c.value);
+        state.occasions.unshift({
+          id: 'occ-' + Date.now(),
+          name: (document.getElementById('occ-name')?.value || '').trim(),
+          date: document.getElementById('occ-date')?.value || '',
+          formality: document.getElementById('occ-formality')?.value || 'Casual',
+          notes: (document.getElementById('occ-notes')?.value || '').trim(),
+          outfitIds: checkedOutfits
+        });
+        persist(STORAGE_KEYS.occasions, state.occasions);
+        occForm.reset();
+        occForm.classList.add('hidden');
+        renderOccasions();
+        showToast('Occasion saved!');
+      });
+      document.querySelectorAll('.occ-filter-pill').forEach(pill => {
+        pill.addEventListener('click', () => {
+          state.occFilter = pill.dataset.occFilter;
+          document.querySelectorAll('.occ-filter-pill').forEach(p => {
+            const active = p === pill;
+            p.classList.toggle('bg-ink', active);
+            p.classList.toggle('text-white', active);
+            p.classList.toggle('bg-surface', !active);
+            p.classList.toggle('text-muted', !active);
+          });
+          renderOccasions();
+        });
+      });
+      document.getElementById('occ-sort-select')?.addEventListener('change', (e) => {
+        state.occSort = e.target.value;
+        renderOccasions();
+      });
+
+      // Trips
+      const tripForm = document.getElementById('trip-form');
+      document.getElementById('toggle-trip-form-btn')?.addEventListener('click', () => tripForm?.classList.toggle('hidden'));
+      document.getElementById('cancel-trip-form-btn')?.addEventListener('click', () => tripForm?.classList.add('hidden'));
+      tripForm?.addEventListener('submit', (e) => {
+        e.preventDefault();
+        const days = Math.max(1, Math.min(30, parseInt(document.getElementById('trip-days')?.value || '3', 10)));
+        const newTrip = {
+          id: 'trip-' + Date.now(),
+          name: (document.getElementById('trip-name')?.value || '').trim(),
+          destination: (document.getElementById('trip-dest')?.value || '').trim(),
+          days: Array(days).fill(null),
+          packedIds: []
+        };
+        state.trips.unshift(newTrip);
+        state.activeTripId = newTrip.id;
+        persist(STORAGE_KEYS.trips, state.trips);
+        tripForm.reset();
+        tripForm.classList.add('hidden');
+        renderTrips();
+        showToast('Trip created!');
+      });
+
+      // User Query / Ask Admin
+      document.getElementById('user-query-form')?.addEventListener('submit', (e) => {
+        e.preventDefault();
+        const activeAcc = accounts.find(a => a.id === activeAccountId);
+        const subject = (document.getElementById('query-subject')?.value || '').trim();
+        const message = (document.getElementById('query-message')?.value || '').trim();
+        if (!subject || !message) return;
+        addInboxMessage({
+          fromAccountId: activeAccountId,
+          fromName: activeAcc?.name || activeAccountId,
+          subject,
+          message,
+          type: 'query'
+        });
+        e.target.reset();
+        renderUserQueries();
+        showToast('Message sent to Admin!');
+      });
+
+      // Admin Inbox Filters
+      document.querySelectorAll('.inbox-filter-pill').forEach(pill => {
+        pill.addEventListener('click', () => {
+          state.inboxFilter = pill.dataset.inboxFilter;
+          document.querySelectorAll('.inbox-filter-pill').forEach(p => {
+            const active = p === pill;
+            p.classList.toggle('bg-ink', active);
+            p.classList.toggle('text-white', active);
+            p.classList.toggle('bg-surface', !active);
+            p.classList.toggle('text-muted', !active);
+          });
+          renderInbox();
+        });
+      });
+
+      // Export & Cloud Sync (Admin)
+      document.getElementById('sb-save-cfg-btn')?.addEventListener('click', saveCloudConfig);
+      document.getElementById('sb-push-btn')?.addEventListener('click', () => pushToCloud(false));
+      document.getElementById('sb-pull-btn')?.addEventListener('click', () => pullFromCloud(false));
+
+      document.getElementById('create-account-btn')?.addEventListener('click', () => {
+        if (!isAdminSession) return;
+        const nameEl = document.getElementById('new-account-input');
+        const pwEl = document.getElementById('new-account-password');
+        const pwlessEl = document.getElementById('new-account-passwordless');
+        createAccount(nameEl?.value || '', pwEl?.value || '', Boolean(pwlessEl?.checked));
+        if (nameEl) nameEl.value = '';
+        if (pwEl) pwEl.value = '';
+        if (pwlessEl) pwlessEl.checked = false;
+      });
+
+      document.getElementById('export-mode-text')?.addEventListener('click', () => {
+        state.exportMode = 'text';
+        document.getElementById('export-mode-text')?.classList.add('bg-ink', 'text-white');
+        document.getElementById('export-mode-text')?.classList.remove('bg-canvas', 'text-muted');
+        document.getElementById('export-mode-json')?.classList.remove('bg-ink', 'text-white');
+        document.getElementById('export-mode-json')?.classList.add('bg-canvas', 'text-muted');
+        renderExport();
+      });
+
+      document.getElementById('export-mode-json')?.addEventListener('click', () => {
+        state.exportMode = 'json';
+        document.getElementById('export-mode-json')?.classList.add('bg-ink', 'text-white');
+        document.getElementById('export-mode-json')?.classList.remove('bg-canvas', 'text-muted');
+        document.getElementById('export-mode-text')?.classList.remove('bg-ink', 'text-white');
+        document.getElementById('export-mode-text')?.classList.add('bg-canvas', 'text-muted');
+        renderExport();
+      });
+
+      document.getElementById('copy-export-btn')?.addEventListener('click', () => {
+        const ta = document.getElementById('export-textarea');
+        if (!ta) return;
+        ta.select();
+        ta.setSelectionRange(0, 999999);
+        try {
+          document.execCommand('copy');
+          showToast('Copied to clipboard!');
+        } catch {
+          showToast('Select text and copy manually');
+        }
+      });
+
+      // Admin Edit Account & OTP Modal
+      document.getElementById('close-edit-account-btn')?.addEventListener('click', closeEditAccountModal);
+      document.getElementById('cancel-edit-account-btn')?.addEventListener('click', closeEditAccountModal);
+      document.getElementById('generate-otp-btn')?.addEventListener('click', () => {
+        const id = document.getElementById('edit-acc-id')?.value;
+        if (id) generateAccountOtp(id);
+      });
+      document.getElementById('edit-account-form')?.addEventListener('submit', (e) => {
+        e.preventDefault();
+        if (!isAdminSession) return;
+        const id = document.getElementById('edit-acc-id')?.value;
+        const acc = accounts.find(a => a.id === id);
+        if (!acc) return;
+        const newName = (document.getElementById('edit-acc-name')?.value || '').trim();
+        const newPw = document.getElementById('edit-acc-password')?.value || '';
+        const isPwless = Boolean(document.getElementById('edit-acc-passwordless')?.checked);
+
+        if (newName) {
+          acc.name = newName;
+          acc.username = newName;
+        }
+        acc.passwordless = isPwless;
+        if (isPwless) {
+          acc.password = '';
+        } else if (newPw) {
+          acc.password = newPw;
+        }
+        localStorage.setItem(ACCOUNTS_KEY, JSON.stringify(accounts));
+        closeEditAccountModal();
+        renderAccountsUI();
+        showToast('Account updated');
+      });
+
+      // Boot application
+      loadAccounts();
+      loadInbox();
+      loadAll();
+      loadCloudConfig();
+      updateCounts();
+      renderCategoriesUI();
+      renderAccountsUI();
+      renderCloset();
+      renderBuilder();
+      renderSavedOutfits();
+      renderOccasions();
+      renderTrips();
+      updateAuthModeUI();
+
+      const loggedIn = localStorage.getItem(AUTH_SESSION_KEY) === 'true';
+      showLoginOverlay(!loggedIn);
+
+      if (loggedIn) {
+        const client = getSupabaseClient();
+        if (client) {
+          client.auth.getSession().then(({ data }) => {
+            if (data?.session?.user) {
+              currentAuthUser = data.session.user;
+              pullFromCloud(true);
+            }
+          }).catch(() => {});
+        }
+      }
+
+      // Fade out splash screen
+      setTimeout(() => {
+        document.getElementById('app-splash')?.classList.add('splash-hide');
+      }, 350);
+    });
+  </script>
+</body>
+</html>
